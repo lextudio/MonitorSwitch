@@ -21,9 +21,23 @@ public partial class MainWindow : Window
         InitializeComponent();
         PlatformText.Text = $"MonitorSwitch {PeerUpdate.ThisVersion}  ·  {MachineName}";
         SourceInitialized += (_, _) => WindowsTray.Attach(this);
-        Loaded += async (_, _) => { MacWindowChrome.Apply(Title); await RefreshAsync(); StartPeers(); WatchDisplays(); StartTablets(); Started(); };
-        Activated += (_, _) => MacWindowChrome.Apply(Title);
+        Loaded += async (_, _) => { KeepChrome(); await RefreshAsync(); StartPeers(); WatchDisplays(); StartTablets(); Started(); };
         Closed += (_, _) => StopPeers();
+    }
+
+    // OpenAvalon gives the window its own title bar again whenever it applies a change of the window, also after it was loaded.
+    private void KeepChrome()
+    {
+        if (!OperatingSystem.IsMacOS()) return;
+        void Later() => Dispatcher.BeginInvoke(() => MacWindowChrome.Apply(Title), System.Windows.Threading.DispatcherPriority.Background);
+        Activated += (_, _) => Later();
+        Deactivated += (_, _) => Later();
+        IsEnabledChanged += (_, _) => Later();
+        StateChanged += (_, _) => Later();
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        timer.Tick += (_, _) => MacWindowChrome.Apply(Title);
+        timer.Start();
+        MacWindowChrome.Apply(Title);
     }
 
     private async void Started()
@@ -140,7 +154,7 @@ internal static class MacWindowChrome
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern IntPtr Color(IntPtr receiver, IntPtr selector, double red, double green, double blue, double alpha);
 
     /// <summary>Lets the title bar look like a part of the window with this title, whether or not it is the one in front: after an update
-    /// the program starts behind the others.</summary>
+    /// the program starts behind the others. Does nothing when it is so already.</summary>
     public static void Apply(string title)
     {
         if (!OperatingSystem.IsMacOS()) return;
@@ -151,7 +165,7 @@ internal static class MacWindowChrome
             IntPtr one = SendObject(windows, sel_registerName("objectAtIndex:"), i);
             if ((byte)SendObject(Send(one, sel_registerName("title")), sel_registerName("isEqualToString:"), wanted) != 0) window = one;
         }
-        if (window == IntPtr.Zero) return;
+        if (window == IntPtr.Zero || (byte)Send(window, sel_registerName("titlebarAppearsTransparent")) != 0) return;
         IntPtr name = StringFromUtf8(objc_getClass("NSString"), sel_registerName("stringWithUTF8String:"), "NSAppearanceNameAqua");
         IntPtr appearance = SendObject(objc_getClass("NSAppearance"), sel_registerName("appearanceNamed:"), name);
         SetObject(window, sel_registerName("setAppearance:"), appearance);
@@ -291,6 +305,10 @@ internal sealed class Settings
     public string? TabletInUse { get; set; }
     /// <summary>macOS has shown its question about recording the screen, and will not show it again.</summary>
     public bool ScreenAsked { get; set; }
+    /// <summary>Where the screen for a tablet was on the desktop of Windows, x and y.</summary>
+    public int[]? ScreenPlace { get; set; }
+    /// <summary>It is a part of the desktop now, and has to be taken out when this program did not do it.</summary>
+    public bool ScreenAttached { get; set; }
     public string PeerId { get; set; } = Guid.NewGuid().ToString();
     public bool FindPeers { get; set; } = true;
     /// <summary>Signs the updates this computer hands over.</summary>

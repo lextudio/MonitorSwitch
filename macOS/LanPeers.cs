@@ -168,7 +168,7 @@ internal sealed class LanPeers : IDisposable
             Tablets = (message.Tablets ?? []).Where(tablet => tablet is { Id.Length: > 0, Width: >= 0 and <= 8192, Height: >= 0 and <= 8192 }).Take(MaxDisplays)
                 .Select(tablet => tablet with { Id = Text(tablet.Id, 80), Name = Text(tablet.Name, 40) }).ToList(),
             // Versions before 1.4.4 do not say it.
-            Missing = (message.Missing ?? []).Where(permission => permission is Permission.Screen or Permission.Network).Distinct().ToList(),
+            Missing = (message.Missing ?? []).Where(Permission.IsKnown).Distinct().ToList(),
         };
     }
 

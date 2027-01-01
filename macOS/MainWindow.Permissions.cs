@@ -5,15 +5,27 @@ using System.Windows.Threading;
 
 namespace MonitorSwitch.Mac;
 
-/// <summary>What macOS has to allow before this program can do its work.</summary>
+/// <summary>What the person at a computer has to allow or install before this program can do its work.</summary>
 internal static class Permission
 {
     /// <summary>To record the screen that is made for a tablet.</summary>
     public const string Screen = "screen";
     /// <summary>To find the tablets and the other computers.</summary>
     public const string Network = "network";
+    /// <summary>On Windows: the driver that makes the screen for a tablet.</summary>
+    public const string Driver = "driver";
+    /// <summary>On Windows: the driver does not offer the size of the tablet yet, so the picture does not fill it.</summary>
+    public const string Size = "size";
 
-    public static string NameOf(string permission) => permission == Screen ? "录屏权限" : "本地网络权限";
+    public static bool IsKnown(string permission) => permission is Screen or Network or Driver or Size;
+    public static string NameOf(string permission) => permission switch { Screen => "录屏权限", Driver => "虚拟显示器驱动", Size => "这块平板的屏幕尺寸", _ => "本地网络权限" };
+    public static string HintOf(string permission) => permission switch
+    {
+        Screen => "没有它，画面送不到平板。",
+        Driver => "没有它，Windows 没有可以送到平板的屏幕。",
+        Size => "没有它，画面不能铺满平板，也不够清楚。",
+        _ => "没有它，找不到平板和其他电脑。",
+    };
     private static string PaneOf(string permission) => permission == Screen ? "Privacy_ScreenCapture" : "Privacy_LocalNetwork";
 
     /// <summary>Opens the page of the settings. For the screen also shows the application in the Finder, to drag it into the list there.</summary>
@@ -45,6 +57,12 @@ public partial class MainWindow
     {
         if (Permission.Test != null) return [.. Permission.Test];
         var found = new List<string>();
+        if (OperatingSystem.IsWindows())
+        {
+            if ((tablets.Count > 0 || settings.TabletInUse != null) && !ScreenAllowed()) found.Add(Permission.Driver);
+            else if (windowsPanel is { } panel && !WindowsScreen.HasSize(panel)) found.Add(Permission.Size);
+            return found;
+        }
         if (!OperatingSystem.IsMacOS()) return found;
         if (tabletFinder?.IsRefused == true) found.Add(Permission.Network);
         // Only who has a tablet needs to record.
@@ -54,7 +72,7 @@ public partial class MainWindow
 
     private void WatchPermissions()
     {
-        if (!OperatingSystem.IsMacOS()) return;
+        if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsWindows()) return;
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         timer.Tick += (_, _) => LookAtPermissions();
         timer.Start();
@@ -65,14 +83,50 @@ public partial class MainWindow
     {
         var now = FindMissing();
         if (now.SequenceEqual(missing)) return;
+        // Windows makes a new screen a part of the desktop at once, where nobody sees it before a tablet shows it.
+        if (missing.Contains(Permission.Driver) && !now.Contains(Permission.Driver)) LeaveWindowsScreen();
         missing = now;
         peers?.Update(now: true);
         Render();
     }
 
+    private bool askingForSize;
+
+    private string AskWindows(string permission)
+    {
+        if (permission == Permission.Driver)
+        {
+            Process.Start(new ProcessStartInfo(WindowsDriver.Page) { UseShellExecute = true })?.Dispose();
+            return $"{MachineName} 的浏览器已打开下载页：下载 VirtualDriverControl 并运行，点 Download & install，Windows 会请你确认一次。装好后这里会自己发现。";
+        }
+        if (windowsPanel is { } panel && !askingForSize) SetWindowsSize(panel);
+        return $"请在 {MachineName} 上允许 MonitorSwitch 用管理员身份改一次驱动的设置。虚拟屏幕会重新启动，平板的画面会断几秒。";
+    }
+
+    private async void SetWindowsSize(TabletPanel panel)
+    {
+        askingForSize = true;
+        try
+        {
+            if (!await WindowsDriver.AskForSizeAsync(panel)) { Status.Text = "没有改成虚拟屏幕的尺寸。"; return; }
+            // The driver needs a moment to start again.
+            for (int i = 0; i < 30 && (WindowsScreen.Find() == null || !WindowsScreen.HasSize(panel)); i++) await Task.Delay(500);
+            Status.Text = "虚拟屏幕的尺寸已设好。";
+            if (tabletSession is { State: TabletState.Showing or TabletState.Starting } session && !tabletBusy)
+            {
+                tabletBusy = true;
+                try { await StopTabletAsync(); UseTablet(session.Tablet); }
+                finally { tabletBusy = false; }
+            }
+        }
+        finally { askingForSize = false; }
+        LookAtPermissions();
+    }
+
     /// <summary>Asks macOS for a permission, which shows its question only once; after that the page of the settings opens.</summary>
     private string AskPermission(string permission)
     {
+        if (OperatingSystem.IsWindows() && Permission.Test == null) return AskWindows(permission);
         string after = permission == Permission.Screen ? "允许 MonitorSwitch，然后重新打开它。" : "允许 MonitorSwitch。";
         bool shows = false;
         if (Permission.Test == null)
@@ -100,7 +154,7 @@ public partial class MainWindow
     {
         var button = new Button
         {
-            Content = new TextBlock { Text = $"⚠  缺{Permission.NameOf(permission)}，点这里申请", FontSize = 11, TextWrapping = TextWrapping.Wrap },
+            Content = new TextBlock { Text = $"⚠  缺{Permission.NameOf(permission)}，点这里{(permission == Permission.Driver ? "安装" : permission == Permission.Size ? "设置" : "申请")}", FontSize = 11, TextWrapping = TextWrapping.Wrap },
             Background = Brush("#FBEBD3"), Foreground = Brush("#9A5B13"), HorizontalContentAlignment = HorizontalAlignment.Left,
             Padding = new Thickness(10, 7, 8, 7), Margin = new Thickness(0, 0, 0, 8), ToolTip = hint,
         };
@@ -112,6 +166,6 @@ public partial class MainWindow
     {
         PermissionList.Children.Clear();
         foreach (string permission in missing)
-            PermissionList.Children.Add(PermissionButton(permission, permission == Permission.Screen ? "没有它，画面送不到平板。" : "没有它，找不到平板和其他电脑。", () => Status.Text = AskPermission(permission)));
+            PermissionList.Children.Add(PermissionButton(permission, Permission.HintOf(permission), () => Status.Text = AskPermission(permission)));
     }
 }

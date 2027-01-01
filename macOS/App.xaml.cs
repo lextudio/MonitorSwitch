@@ -7,12 +7,14 @@ namespace MonitorSwitch.Mac;
 
 public partial class App : Application
 {
-#if DEBUG
     protected override void OnStartup(StartupEventArgs e)
     {
+        // Started as administrator for this only, without a window.
+        if (e.Args is [WindowsDriver.SizeArgument, var size]) System.Environment.Exit(WindowsDriver.SetSize(size));
         base.OnStartup(e);
+#if DEBUG
         if (System.Environment.GetEnvironmentVariable("MONITORSWITCH_DEVFLOW") == "1")
             this.AddWpfDevFlowAgent();
-    }
 #endif
+    }
 }

@@ -7,11 +7,14 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- The computers in a network tell each other this: raise it with every release. -->
-    <Version>1.4.6</Version>
+    <Version>1.5.0</Version>
     <ApplicationIcon>../MonitorSwitch.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="LeXtudio.DevFlow.Agent.Wpf.OpenAvalon" Version="0.4.1" Condition="'$(Configuration)' == 'Debug'" />
+    <!-- Direct3D and the video encoder of Windows. -->
+    <PackageReference Include="Vortice.Direct3D11" Version="3.9.0" />
+    <PackageReference Include="Vortice.MediaFoundation" Version="3.9.0" />
     <Compile Remove="SignalRecovery/**/*.cs" />
     <Compile Include="../Ddc.cs" Link="Ddc.cs" />
     <ProjectReference Include="SignalRecovery/SignalRecovery.csproj" ReferenceOutputAssembly="false" />

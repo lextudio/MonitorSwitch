@@ -19,16 +19,18 @@ internal static class TabletAction
 // tells the others which it can use. To move one, the new computer connects first and the old one then hands it over.
 public partial class MainWindow
 {
-    private TabletFinder? tabletFinder;
+    private ITabletFinder? tabletFinder;
     private TabletSession? tabletSession;
     private IReadOnlyList<Tablet> tablets = [];
     private bool tabletBusy, movingTablet, closing;
 
     private void StartTablets()
     {
-        // Windows needs a virtual screen of its own first.
-        if (!OperatingSystem.IsMacOS()) return;
-        tabletFinder = new TabletFinder(() => Dispatcher.BeginInvoke(TabletsChanged));
+        if (OperatingSystem.IsMacOS()) tabletFinder = new TabletFinder(() => Dispatcher.BeginInvoke(TabletsChanged));
+        else if (OperatingSystem.IsWindows()) tabletFinder = new TabletQuery(() => Dispatcher.BeginInvoke(TabletsChanged));
+        else return;
+        // Left behind when this program was ended by force.
+        if (settings.ScreenAttached) LeaveWindowsScreen();
         Closing += CloseWithTablet;
         var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
         timer.Tick += ReturnToTablet;
@@ -65,7 +67,7 @@ public partial class MainWindow
         if (IsWanted(tablet)) UseTablet(tablet);
     }
 
-    private static bool ScreenAllowed() => TestTablet.DrawnPicture || ScreenRecorder.IsAllowed;
+    private static bool ScreenAllowed() => TestTablet.DrawnPicture || (OperatingSystem.IsWindows() ? WindowsScreen.Find() != null : ScreenRecorder.IsAllowed);
 
     private TabletSession? SessionOf(Tablet tablet) => tabletSession is { State: not TabletState.Ended } session && session.Tablet.Id == tablet.Id ? session : null;
 
@@ -74,8 +76,31 @@ public partial class MainWindow
         settings.TabletInUse = tablet.Id;
         Save();
         tabletSession = new TabletSession(tablet, settings.PeerId, MachineName,
-            (shown, panel, link, failed) => MacPicture.StartAsync(shown, panel, link, Dispatcher, failed), () => Dispatcher.BeginInvoke(() => TabletStateChanged(tablet)));
+            StartPictureAsync, () => Dispatcher.BeginInvoke(() => TabletStateChanged(tablet)));
         TabletStateChanged(tablet);
+    }
+
+    private Task<ITabletPicture> StartPictureAsync(Tablet tablet, TabletPanel panel, TabletLink link, Action<string> failed)
+    {
+        if (!OperatingSystem.IsWindows()) return MacPicture.StartAsync(tablet, panel, link, Dispatcher, failed);
+        Dispatcher.BeginInvoke(() => { windowsPanel = panel; settings.ScreenAttached = true; Save(); LookAtPermissions(); });
+        return WindowsPicture.StartAsync(panel, link, settings.ScreenPlace, KeepScreenPlace, failed);
+    }
+
+    // The size of the tablet, which the driver on Windows has to offer.
+    private TabletPanel? windowsPanel;
+
+    private void KeepScreenPlace(int[] place) => Dispatcher.Invoke(() => { (settings.ScreenPlace, settings.ScreenAttached) = (place, false); Save(); });
+
+    private async void LeaveWindowsScreen()
+    {
+        if (!OperatingSystem.IsWindows() || tabletSession is { State: not TabletState.Ended }) return;
+        try
+        {
+            if (await Task.Run(WindowsScreen.Detach) is { } place) KeepScreenPlace(place);
+            else { settings.ScreenAttached = false; Save(); }
+        }
+        catch (InvalidOperationException exception) { Status.Text = exception.Message; }
     }
 
     private void TabletStateChanged(Tablet tablet)
@@ -175,12 +200,22 @@ public partial class MainWindow
                     if (tablet == null) return new SwitchResult(false, $"{MachineName} 找不到这块平板。");
                     if (session == null)
                     {
-                        if (!ScreenAllowed()) return new SwitchResult(false, $"{MachineName} 缺录屏权限，画面送不到平板。{AskPermission(Permission.Screen)}");
+                        if (!ScreenAllowed())
+                        {
+                            string needed = OperatingSystem.IsWindows() ? Permission.Driver : Permission.Screen;
+                            return new SwitchResult(false, $"{MachineName} 缺{Permission.NameOf(needed)}，画面送不到平板。{AskPermission(needed)}");
+                        }
                         await StopTabletAsync();
                         UseTablet(tablet);
                         session = tabletSession!;
                     }
-                    for (int i = 0; i < 100 && session.State is TabletState.Connecting or TabletState.Starting; i++) await Task.Delay(100);
+                    // Right after it is connected the tablet has not said yet whose turn it is, which is no answer for two seconds.
+                    bool IsOpen(int unsaid) => session.State is TabletState.Connecting or TabletState.Starting || session.State == TabletState.Waiting && session.HolderName.Length == 0 && unsaid < 20;
+                    for (int i = 0, unsaid = 0; i < 100 && IsOpen(unsaid); i++)
+                    {
+                        if (session.State == TabletState.Waiting) unsaid++;
+                        await Task.Delay(100);
+                    }
                     if (session.State is TabletState.Showing or TabletState.Waiting) return new SwitchResult(true, session.State == TabletState.Showing ? "" : TabletStatus(tablet));
                     string problem = session.Problem.Length > 0 ? session.Problem : $"{MachineName} 连不上 {tablet.Name}。";
                     await ForgetTabletAsync();
@@ -229,7 +264,7 @@ public partial class MainWindow
             TabletState.Connecting => session.Problem.Length > 0 ? session.Problem + "正在重新连接…" : $"正在连接 {tablet.Name}…",
             TabletState.Waiting => session.HolderName.Length > 0 ? $"{tablet.Name} 正在显示 {session.HolderName}。在 {session.HolderName} 上断开，或在平板上选择这台电脑。" : $"{tablet.Name} 把位置留给了另一台现在不在的电脑。打开那台电脑上的 MonitorSwitch，或者摇一摇平板打开 OpenDisplay 的设置，在 Playback 里点 {MachineName} 旁边的 Grant。",
             TabletState.Starting => session.Problem.Length > 0 ? session.Problem : "正在建立扩展屏幕…",
-            _ => $"{tablet.Name} 是这台电脑的扩展屏幕，位置在“系统设置 › 显示器”里调整。",
+            _ => $"{tablet.Name} 是这台电脑的扩展屏幕，位置在“{(OperatingSystem.IsWindows() ? "设置 › 系统 › 屏幕" : "系统设置 › 显示器")}”里调整。",
         }
         : tabletSession is { State: TabletState.Ended, Problem.Length: > 0 } ended && ended.Tablet.Id == tablet.Id ? ended.Problem : $"{tablet.Name} 可以当作这台电脑的扩展屏幕。";
 }

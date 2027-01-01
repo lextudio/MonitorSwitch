@@ -7,8 +7,16 @@ namespace MonitorSwitch.Mac;
 /// <summary>A tablet that offers its screen. <see cref="Id"/> stays the same when its user renames it.</summary>
 internal sealed record Tablet(string Id, string Name, string Host, int Port);
 
+/// <summary>Finds the tablets in the network.</summary>
+internal interface ITabletFinder : IDisposable
+{
+    IReadOnlyList<Tablet> Tablets { get; }
+    /// <summary>The system does not let this program into the local network.</summary>
+    bool IsRefused { get; }
+}
+
 /// <summary>Finds the tablets in the network, by the Bonjour service of the macOS system. Their app speaks the OpenDisplay protocol.</summary>
-internal sealed unsafe class TabletFinder : IDisposable
+internal sealed unsafe class TabletFinder : ITabletFinder
 {
     private const string Service = "_opensidecar._tcp";
     private const uint Added = 2;
