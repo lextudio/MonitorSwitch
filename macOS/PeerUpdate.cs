@@ -66,6 +66,10 @@ internal sealed class PeerUpdate : IDisposable
     private static readonly string Folder = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
     // Where the application of the disk image keeps the program, see Starter/main.c. It is the starter there itself.
     private static readonly bool IsInstalled = OperatingSystem.IsMacOS() && Folder == Path.Combine(Path.GetFullPath(Settings.Folder), "program");
+    /// <summary>The Mac application that the permissions belong to, or null. It says itself where it is since 1.4.5.</summary>
+    public static readonly string? Application = new[] { Environment.GetEnvironmentVariable("MONITORSWITCH_APP"), Path.Combine(Folder, MacStarter) }.FirstOrDefault(Directory.Exists);
+    /// <summary>Whether that application started this program. Otherwise macOS gives the permissions to another one, such as the terminal.</summary>
+    public static readonly bool IsInApplication = Environment.GetEnvironmentVariable("MONITORSWITCH_APP") != null;
     private static readonly string Previous = Path.Combine(Folder, ".previous");
 
     private readonly string id;
@@ -291,6 +295,20 @@ internal sealed class PeerUpdate : IDisposable
         finally { sending.Release(); }
     }
 
+    // Deletes what is not one of the needed files, whole and of this version, and returns the names of the others.
+    private static HashSet<string> KeepReceived(string folder, List<string> needed, Dictionary<string, string> hashes)
+    {
+        var kept = new HashSet<string>();
+        if (!Directory.Exists(folder)) return kept;
+        foreach (string path in Directory.GetFiles(folder, "*", SearchOption.AllDirectories))
+        {
+            string name = Path.GetRelativePath(folder, path).Replace('\\', '/');
+            if (needed.Contains(name) && Hash(path) == hashes[name]) kept.Add(name);
+            else File.Delete(path);
+        }
+        return kept;
+    }
+
     private async Task ReceiveAsync(Stream stream, string from)
     {
         if (trusted().GetValueOrDefault(from) is not { } key || !await receiving.WaitAsync(0)) return;
@@ -305,7 +323,9 @@ internal sealed class PeerUpdate : IDisposable
             var own = await Task.Run(() => Hashes(Folder));
             var needed = manifest.Files.Where(file => !own.TryGetValue(file.Key, out string? hash) || hash != file.Value).Select(file => file.Key).ToList();
             string target = Path.Combine(Settings.Folder, "update");
-            if (Directory.Exists(target)) Directory.Delete(target, true);
+            // What an attempt before has brought whole stays, so that a slow network gets there in the end.
+            var kept = await Task.Run(() => KeepReceived(target, needed, manifest.Files));
+            needed.RemoveAll(kept.Contains);
             await WriteFrameAsync(stream, JsonSerializer.SerializeToUtf8Bytes(needed));
             foreach (string name in needed)
             {
@@ -316,7 +336,7 @@ internal sealed class PeerUpdate : IDisposable
                 using (var file = File.Create(path))
                     while (left > 0)
                     {
-                        byte[] part = await ReadAsync(stream, (int)Math.Min(left, 1 << 20));
+                        byte[] part = await ReadAsync(stream, (int)Math.Min(left, 1 << 16)); // each has 30 seconds
                         await file.WriteAsync(part, stop.Token);
                         left -= part.Length;
                     }

@@ -160,7 +160,7 @@ public partial class MainWindow
                 await (newer ? update.FetchAsync(peer) : update.OfferAsync(peer));
             }
             catch (InvalidDataException ex) { Status.Text = ex.Message; }
-            catch (Exception) when (newer) { Status.Text = $"暂时取不到 {peer.Name} 的新版，稍后再试。"; }
+            catch (Exception ex) when (newer) { Status.Text = $"暂时取不到 {peer.Name} 的新版，稍后再试：{ex.Message}"; }
             catch (Exception) { /* A computer that is not paired, or cannot be reached. */ }
             if (peers == null || update == null || installing) return;
         }

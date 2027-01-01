@@ -16,8 +16,16 @@ internal static class Permission
     public static string NameOf(string permission) => permission == Screen ? "录屏权限" : "本地网络权限";
     private static string PaneOf(string permission) => permission == Screen ? "Privacy_ScreenCapture" : "Privacy_LocalNetwork";
 
-    public static void OpenSettings(string permission)
-        => Process.Start(new ProcessStartInfo("/usr/bin/open", ["x-apple.systempreferences:com.apple.preference.security?" + PaneOf(permission)]))?.Dispose();
+    /// <summary>Opens the page of the settings. For the screen also shows the application in the Finder, to drag it into the list there.</summary>
+    /// <returns>Whether the Finder shows it.</returns>
+    public static bool OpenSettings(string permission)
+    {
+        bool shows = permission == Screen && PeerUpdate.Application != null;
+        if (shows) Open("-R", PeerUpdate.Application!);
+        Open("x-apple.systempreferences:com.apple.preference.security?" + PaneOf(permission));
+        return shows;
+    }
+    private static void Open(params string[] arguments) => Process.Start(new ProcessStartInfo("/usr/bin/open", arguments))?.Dispose();
 
 #if DEBUG
     /// <summary>For tests: MONITORSWITCH_TEST_MISSING, such as "screen,network". Nothing is asked of macOS then.</summary>
@@ -66,15 +74,20 @@ public partial class MainWindow
     private string AskPermission(string permission)
     {
         string after = permission == Permission.Screen ? "允许 MonitorSwitch，然后重新打开它。" : "允许 MonitorSwitch。";
+        bool shows = false;
         if (Permission.Test == null)
         {
-            if (permission == Permission.Screen && ScreenRecorder.Ask()) return "已经有录屏权限了。";
+            // Asked from elsewhere, macOS would name the program that started this one.
+            bool isOwn = PeerUpdate.IsInApplication || PeerUpdate.Application == null;
+            if (permission == Permission.Screen && isOwn && ScreenRecorder.Ask()) return "已经有录屏权限了。";
             // macOS shows its question about the network by itself, at the first try.
-            bool isAsking = permission == Permission.Screen && !settings.ScreenAsked;
-            if (!isAsking) Permission.OpenSettings(permission);
+            bool isAsking = permission == Permission.Screen && isOwn && !settings.ScreenAsked;
+            if (!isAsking) shows = Permission.OpenSettings(permission);
             else { settings.ScreenAsked = true; Save(); }
+            if (shows && !isOwn) after = "允许 MonitorSwitch，再退出它，从访达里选中的 MonitorSwitch 打开：现在不是从那里打开的，权限不算它的。";
         }
-        return $"请在 {MachineName} 的“系统设置 › 隐私与安全性 › {(permission == Permission.Screen ? "录屏与系统录音" : "本地网络")}”里{after}";
+        return $"请在 {MachineName} 的“系统设置 › 隐私与安全性 › {(permission == Permission.Screen ? "录屏与系统录音" : "本地网络")}”里{after}"
+            + (shows ? "列表里没有它，就把访达里选中的 MonitorSwitch 拖进去；有它却不起作用，先用“−”删掉再拖。" : "");
     }
 
     private async Task AskPermissionOfAsync(Peer peer, string permission)

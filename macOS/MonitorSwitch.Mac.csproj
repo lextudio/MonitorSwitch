@@ -7,7 +7,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- The computers in a network tell each other this: raise it with every release. -->
-    <Version>1.4.4</Version>
+    <Version>1.4.5</Version>
     <ApplicationIcon>../MonitorSwitch.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
@@ -21,6 +21,13 @@
       <RecoveryFiles Include="SignalRecovery/bin/$(Configuration)/net10.0/SignalRecovery.dll;SignalRecovery/bin/$(Configuration)/net10.0/SignalRecovery.deps.json;SignalRecovery/bin/$(Configuration)/net10.0/SignalRecovery.runtimeconfig.json" />
     </ItemGroup>
     <Copy SourceFiles="@(RecoveryFiles)" DestinationFolder="$(OutDir)recovery-helper" />
+  </Target>
+  <!-- This program has no Linux version, and every update would carry these. -->
+  <Target Name="RemoveLinuxFiles" AfterTargets="Build">
+    <ItemGroup>
+      <LinuxFolders Include="$([System.IO.Directory]::GetDirectories('$(OutDir)runtimes', 'linux*'))" Condition="Exists('$(OutDir)runtimes')" />
+    </ItemGroup>
+    <RemoveDir Directories="@(LinuxFolders)" />
   </Target>
   <!-- The Mac application compares it with the one it has inside. It is one of the files an update brings. -->
   <Target Name="WriteVersion" AfterTargets="Build">

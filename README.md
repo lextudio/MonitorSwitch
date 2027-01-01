@@ -33,7 +33,7 @@ If no computer that is on can reach the display, only the monitor's own buttons 
 
 A Mac finds the iPads in the local network that run the [OpenDisplay](https://github.com/peetzweg/opendisplay) app, and draws them next to the displays. MonitorSwitch talks to that app itself, with its public protocol; OpenDisplay on the Mac is not needed, and should be closed as both want the iPad.
 
-- macOS asks for the permission to record the screen. When it or the one for the local network is missing, here or on a paired Mac, the window says so at the left; a click asks for it, on the Mac that needs it. MonitorSwitch records only the screen it makes for the iPad, and sends it straight to the iPad, **not encrypted**. macOS may want to restart the program after you allow it.
+- macOS asks for the permission to record the screen. When it or the one for the local network is missing, here or on a paired Mac, the window says so at the left; a click asks for it, on the Mac that needs it. When macOS does not ask any more, the click opens the page of the settings and shows `MonitorSwitch.app` in the Finder: drag it into the list. MonitorSwitch records only the screen it makes for the iPad, and sends it straight to the iPad, **not encrypted**. macOS may want to restart the program after you allow it.
 - Place the new screen in `System Settings › Displays`. It is gone when you choose `断开` (right click the iPad) or end the program, and comes back by itself after a restart when it was still in use.
 - Touch and sound are not supported. Windows computers can move the iPad between Macs, but cannot use it themselves yet.
 - To move the iPad, the new Mac connects first and the old one then hands it over. When that fails, the iPad stays where it is.
@@ -102,7 +102,7 @@ The project in the root folder is an older tool with a tray menu only, for a mon
    - Mac（Apple 芯片）打开 `MonitorSwitch-macos.dmg`，把 MonitorSwitch 拖到“应用程序”。只有要由 Mac 自己切换显示器时，才需要 `brew install m1ddc`。
 
 - 所有屏幕和电脑画在一张图里，每块屏幕的连线一种颜色，正在用的加粗。点连线或它下端的接口，只切那一块屏幕；点电脑，把它连着的屏幕都切给它。右键编辑或删除。
-- iPad 装上 OpenDisplay 的 App 并打开，就能当 Mac 的扩展屏，也能在几台 Mac 之间切换。Mac 上不需要 OpenDisplay。第一次要允许录屏；缺权限时窗口左边会显示，点一下就申请，别的已配对的 Mac 缺权限也看得到；画面在局域网里直接传给 iPad，没有加密。还不支持触控和声音，Windows 电脑暂时也不能用 iPad 当屏幕。
+- iPad 装上 OpenDisplay 的 App 并打开，就能当 Mac 的扩展屏，也能在几台 Mac 之间切换。Mac 上不需要 OpenDisplay。第一次要允许录屏；缺权限时窗口左边会显示，点一下就申请（系统不再询问时，会打开设置页并在访达里选中 `MonitorSwitch.app`，把它拖进列表即可），别的已配对的 Mac 缺权限也看得到；画面在局域网里直接传给 iPad，没有加密。还不支持触控和声音，Windows 电脑暂时也不能用 iPad 当屏幕。
 - 显示器要支持并打开 DDC/CI。
 - 每台显示器由一台电脑负责切换，显示器名称下面会写明是哪台。其他配对过的电脑请它切换并同步状态，不接这台显示器也行。负责的电脑关机或控制不了时，自动换下一台。
 - 同一局域网里运行 MonitorSwitch 的电脑会互相发现，自动填好机器名和系统。可以用“局域网发现”关掉。

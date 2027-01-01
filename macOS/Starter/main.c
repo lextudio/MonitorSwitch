@@ -95,6 +95,7 @@ int main(int count, char **arguments) {
     uint32_t size = sizeof own;
     if (_NSGetExecutablePath(own, &size) != 0 || !realpath(own, real)) return 1;
     for (int i = 0; i < 4; i++) { // MonitorSwitch.app/Contents/MacOS/MonitorSwitch
+        if (i == 3) setenv("MONITORSWITCH_APP", real, 1); // the program shows it in the Finder
         char *slash = strrchr(real, '/');
         if (!slash) return 1;
         *slash = 0;
