@@ -62,7 +62,7 @@ public partial class MainWindow
         if (OperatingSystem.IsWindows())
         {
             if ((tablets.Count > 0 || settings.TabletInUse != null) && !ScreenAllowed()) found.Add(Permission.Driver);
-            else if (windowsPanel is { } panel && !WindowsScreen.HasSize(panel)) found.Add(Permission.Size);
+            else if (WantedPanel is { } panel && !WindowsScreen.HasSize(panel)) found.Add(Permission.Size);
             return found;
         }
         if (!OperatingSystem.IsMacOS()) return found;
@@ -101,7 +101,7 @@ public partial class MainWindow
             Process.Start(new ProcessStartInfo(WindowsDriver.Page) { UseShellExecute = true })?.Dispose();
             return $"{MachineName} 的浏览器已打开下载页：下载 VirtualDriverControl 并运行，点 Download & install，Windows 会请你确认一次。装好后这里会自己发现。";
         }
-        if (windowsPanel is { } panel && !askingForSize) SetWindowsSize(panel);
+        if (WantedPanel is { } panel && !askingForSize) SetWindowsSize(panel);
         return $"请在 {MachineName} 上允许 MonitorSwitch 用管理员身份改一次驱动的设置。虚拟屏幕会重新启动，平板的画面会断几秒。";
     }
 

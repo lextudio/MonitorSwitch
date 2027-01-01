@@ -8,7 +8,7 @@ namespace MonitorSwitch.Mac;
 // Leads the user from a computer without a shared screen to an iPad as its screen. Each step looks by itself whether it is done.
 public partial class MainWindow
 {
-    private sealed record GuideStep(string Title, string Note, bool IsDone, string Action = "", Func<Task>? Do = null);
+    private sealed record GuideStep(string Title, string Note, bool IsDone, string Action = "", Func<Task>? Do = null, bool CanSkip = false);
 
     private Window? guide;
 
@@ -40,7 +40,7 @@ public partial class MainWindow
             {
                 var step = steps[i];
                 // One step at a time: the later ones wait for it.
-                bool isNext = !step.IsDone && steps.Take(i).All(before => before.IsDone || before.Title == step.Title);
+                bool isNext = !step.IsDone && steps.Take(i).All(before => before.IsDone || before.CanSkip || before.Title == step.Title);
                 list.Children.Add(DrawStep(i + 1, step, isNext, working, async () =>
                 {
                     working = true;
@@ -52,7 +52,7 @@ public partial class MainWindow
                     Look();
                 }));
             }
-            bool done = steps.All(step => step.IsDone);
+            bool done = steps.All(step => step.IsDone || step.CanSkip);
             if (done) answer.Visibility = Visibility.Collapsed; // the last step says it
             close.Content = done ? "完成" : "关闭";
             (close.Background, close.Foreground) = done ? (Brush("#3F74CB"), Brushes.White) : (Brush("#E4E8F0"), Brush("#596579"));
@@ -88,18 +88,23 @@ public partial class MainWindow
             return Task.CompletedTask;
         }
 
+        // These windows open on the other computer, where somebody has to answer them.
+        string there = own ? "" : $"在 {name} 上操作：";
         var steps = new List<GuideStep>();
         if (found.Count > 0) steps.Add(new("在 iPad 上打开 OpenDisplay", $"找到了 {string.Join("、", found.Select(tablet => tablet.Name))}。", true));
-        else if (lacks.Contains(Permission.Network)) steps.Add(new("允许使用本地网络", $"没有它，{name} 找不到 iPad。", false, "申请权限", () => Ask(Permission.Network)));
+        else if (lacks.Contains(Permission.Network)) steps.Add(new("允许使用本地网络", $"{there}没有它，{name} 找不到 iPad。", false, "申请权限", () => Ask(Permission.Network)));
         else steps.Add(new("在 iPad 上打开 OpenDisplay", $"在 iPad 的 App Store 里搜索 OpenDisplay，装好后打开它，让它留在屏幕上。iPad 和 {name} 要在同一个网络里。正在找…", false));
 
         // A paired computer says what it lacks only after it has found a tablet.
         bool isKnown = own || found.Count > 0;
         steps.Add(windows
-            ? new("安装虚拟显示器驱动", lacksNeeded ? "Windows 靠它多出一块屏幕。下载并运行 VirtualDriverControl，点 Download & install，Windows 会请你确认一次。" : isKnown ? "已经装好。" : "找到 iPad 后再检查。", isKnown && !lacksNeeded, "打开下载页", () => Ask(needed))
-            : new("允许录屏", lacksNeeded ? "MonitorSwitch 要把这块扩展屏幕的画面送到 iPad。允许后要重新打开 MonitorSwitch。" : isKnown ? "已经允许。" : "找到 iPad 后再检查。", isKnown && !lacksNeeded, "申请权限", () => Ask(needed)));
+            ? new("安装虚拟显示器驱动", lacksNeeded ? $"{there}Windows 自己不能多出一块屏幕，要靠 Virtual Display Driver 这个免费的驱动。\n① 在打开的网页里，从 Assets 下载 VirtualDriverControl-…-x64.exe，然后运行它。\n② 点 Download & install。Windows 会问一次是否允许，选“是”。\n装好后，这里会自己打勾。" : isKnown ? "已经装好。" : "找到 iPad 后再检查。", isKnown && !lacksNeeded, "打开下载页", () => Ask(needed))
+            : new("允许录屏", lacksNeeded ? there + "MonitorSwitch 要把这块扩展屏幕的画面送到 iPad。允许后要重新打开 MonitorSwitch。" : isKnown ? "已经允许。" : "找到 iPad 后再检查。", isKnown && !lacksNeeded, "申请权限", () => Ask(needed)));
 
+        var size = new GuideStep("让画面铺满 iPad", $"{there}要把 iPad 的尺寸告诉驱动，Windows 会再问一次是否允许。不设也能用，只是画面铺不满。", false, "设置尺寸", () => Ask(Permission.Size), CanSkip: true);
+        bool lacksSize = !lacksNeeded && lacks.Contains(Permission.Size);
         var showing = found.FirstOrDefault(tablet => own ? SessionOf(tablet)?.State == TabletState.Showing : peer!.Tablets.Any(other => other.Id == tablet.Id && other.Shows));
+        if (showing == null && lacksSize) steps.Add(size);
         if (showing != null)
             steps.Add(new("把画面切过去", $"{showing.Name} 正在显示 {name}。位置在“{(windows ? "设置 › 系统 › 屏幕" : "系统设置 › 显示器")}”里调整。", true));
         else if (found.Count == 0) steps.Add(new("把画面切过去", $"iPad 会成为 {name} 的扩展屏幕。", false));
@@ -109,8 +114,7 @@ public partial class MainWindow
                 string? holder = SessionOf(tablet)?.State == TabletState.Showing ? MachineName : PeerShowing(tablet.Id)?.Name;
                 steps.Add(new("把画面切过去", holder != null ? $"{tablet.Name} 现在显示 {holder}，会切到 {name}。" : $"{tablet.Name} 会成为 {name} 的扩展屏幕。", false, found.Count > 1 ? $"切 {tablet.Name}" : "切过去", () => SwitchTabletAsync(tablet, peer)));
             }
-        if (showing != null && lacks.Contains(Permission.Size))
-            steps.Add(new("让画面铺满 iPad", "要把这块 iPad 的尺寸告诉驱动，Windows 会再请你确认一次。画面会断几秒。", false, "设置尺寸", () => Ask(Permission.Size)));
+        if (showing != null && lacksSize) steps.Add(size);
         return steps;
     }
 

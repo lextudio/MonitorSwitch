@@ -90,6 +90,8 @@ public partial class MainWindow
 
     // The size of the tablet, which the driver on Windows has to offer.
     private TabletPanel? windowsPanel;
+    // Another computer that shows the tablet tells its size, so the driver can have it before the first picture here.
+    private TabletPanel? WantedPanel => windowsPanel ?? tablets.Select(PanelOf).FirstOrDefault(panel => panel != null);
 
     private void KeepScreenPlace(int[] place) => Dispatcher.Invoke(() => { (settings.ScreenPlace, settings.ScreenAttached) = (place, false); Save(); });
 

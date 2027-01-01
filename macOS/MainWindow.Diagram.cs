@@ -30,7 +30,12 @@ public partial class MainWindow
     }
 
     /// <summary>A screen can show a computer. <see cref="Switch"/> is null when this computer cannot bring that about.</summary>
-    private sealed record Connection(ScreenNode Screen, ComputerNode Computer, string Label, bool Active, Func<Task>? Switch, InputEntry? Entry) { public double X; }
+    private sealed record Connection(ScreenNode Screen, ComputerNode Computer, string Label, bool Active, Func<Task>? Switch, InputEntry? Entry)
+    {
+        /// <summary>Opens the guide, for a computer that has to be set up first. <see cref="Switch"/> is null then.</summary>
+        public Action? SetUp { get; init; }
+        public double X;
+    }
 
     // The connections that are being made now. The picture is often drawn anew meanwhile, so they are known by what they connect.
     private readonly HashSet<string> moving = [];
@@ -60,10 +65,10 @@ public partial class MainWindow
         ComputerNode Computer(string key, Device device) => computers.TryGetValue(key, out var known) ? known : computers[key] = new ComputerNode { Key = key, Device = device };
         ComputerNode Own() => Computer(settings.PeerId, new Device(MachineName, DisplayService.ThisSystem, DisplayService.ThisForm is { Length: > 0 } form ? form : DeviceArt.FormOf(MachineName), true, false));
         ComputerNode Other(Peer peer) => Computer(peer.Id, new Device(peer.Name, peer.System, peer.Form.Length > 0 ? peer.Form : DeviceArt.FormOf(peer.Name), false, true));
-        void Connect(ScreenNode screen, ComputerNode computer, string label, bool active, Func<Task>? change, InputEntry? entry = null)
+        void Connect(ScreenNode screen, ComputerNode computer, string label, bool active, Func<Task>? change, InputEntry? entry = null, Action? setUp = null)
         {
             if (computer.Connections.Any(other => other.Screen == screen && other.Label == label)) return;
-            var connection = new Connection(screen, computer, label, active, change, entry);
+            var connection = new Connection(screen, computer, label, active, change, entry) { SetUp = setUp };
             screen.Connections.Add(connection);
             computer.Connections.Add(connection);
         }
@@ -96,11 +101,18 @@ public partial class MainWindow
             var screen = new ScreenNode { Name = tablet.Name, Color = NextColor(), Tablet = tablet };
             screens.Add(screen);
             var session = SessionOf(tablet);
-            // To find a tablet is not enough: a computer that lacks the driver or the permission for it has no wire until it is set up.
-            if (tablets.Contains(tablet) && (session?.State == TabletState.Showing || ScreenAllowed())) Connect(screen, Own(), "扩展屏幕", session?.State == TabletState.Showing, () => SwitchTabletAsync(tablet, null));
+            // To find a tablet is not enough: a computer that lacks the driver or the permission for it has to be set up first.
+            if (tablets.Contains(tablet))
+            {
+                bool shows = session?.State == TabletState.Showing, ready = shows || ScreenAllowed();
+                Connect(screen, Own(), "扩展屏幕", shows, ready ? () => SwitchTabletAsync(tablet, null) : null, setUp: ready ? null : () => ShowGuide(settings.PeerId, MachineName));
+            }
             foreach (var peer in online)
-                if (peer.Tablets.FirstOrDefault(other => other.Id == tablet.Id) is { } place && (place.Shows || !peer.Missing.Any(Permission.IsForScreen)))
-                    Connect(screen, Other(peer), "扩展屏幕", place.Shows && session?.State != TabletState.Showing, IsPaired(peer) ? () => SwitchTabletAsync(tablet, peer) : null);
+                if (peer.Tablets.FirstOrDefault(other => other.Id == tablet.Id) is { } place)
+                {
+                    bool ready = place.Shows || !IsPaired(peer) || !peer.Missing.Any(Permission.IsForScreen);
+                    Connect(screen, Other(peer), "扩展屏幕", place.Shows && session?.State != TabletState.Showing, IsPaired(peer) && ready ? () => SwitchTabletAsync(tablet, peer) : null, setUp: ready ? null : () => ShowGuide(peer.Id, peer.Name));
+                }
             // A computer with another program for the tablet.
             if (session is { HolderName.Length: > 0, HolderId: { } holder } && online.All(peer => peer.Id != holder))
                 Connect(screen, Computer(holder, new Device(session.HolderName, "macOS", DeviceArt.FormOf(session.HolderName), false, false)), "扩展屏幕", true, null);
@@ -134,7 +146,7 @@ public partial class MainWindow
             Canvas.SetLeft(element, center - elementWidth / 2); Canvas.SetTop(element, top);
             canvas.Children.Add(element);
         }
-        var wires = new WireDiagram(width, cardTop - TagHeight / 2, screens.Select((screen, lane) => new WireDiagram.Group(screen.Color, screen.Center, WireTop + 24 + lane * LaneHeight, screen.Connections.Select(connection => new WireDiagram.Wire(connection.X, connection.Active, IsMoving(connection), Explain(connection), async () => await UseConnectionAsync(connection))).ToList())).ToList(), WireTop);
+        var wires = new WireDiagram(width, cardTop - TagHeight / 2, screens.Select((screen, lane) => new WireDiagram.Group(screen.Color, screen.Center, WireTop + 24 + lane * LaneHeight, screen.Connections.Select(connection => new WireDiagram.Wire(connection.X, connection.Active, IsMoving(connection), connection.SetUp == null, Explain(connection), async () => await UseConnectionAsync(connection))).ToList())).ToList(), WireTop);
         wires.SharedClick += () => Status.Text = "这一段是几台电脑共用的。请点靠近电脑的那一段，或者电脑上面的接口。";
         canvas.Children.Add(wires);
         foreach (var screen in screens) Place(DrawScreen(screen), screen.Center, 0, ScreenSpace - 2);
@@ -235,7 +247,7 @@ public partial class MainWindow
         // The guide is for this computer and the paired ones, which have their id as the key.
         bool canGuide = device.Mine || PairedOnline().Any(peer => peer.Id == computer.Key);
         bool hasTablet = computer.Connections.Any(connection => connection.Screen.Tablet != null);
-        bool needsGuide = canGuide && computer.Connections.Count == 0;
+        bool needsGuide = canGuide && others.Count == 0 && (computer.Connections.Count == 0 || computer.Connections.Any(connection => connection.SetUp != null));
         var card = new Button
         {
             Content = content, Padding = new Thickness(7, 20, 7, 10), HorizontalContentAlignment = HorizontalAlignment.Stretch,
@@ -256,22 +268,23 @@ public partial class MainWindow
     private static string Explain(Connection connection)
     {
         string name = connection.Computer.Device.Name;
-        return connection.Active ? $"{connection.Screen.Name} 正在显示 {name}" : connection.Switch != null ? $"{connection.Screen.Name} 切到 {name}（{connection.Label}）" : $"先和 {name} 配对，才能把 {connection.Screen.Name} 切给它";
+        return connection.Active ? $"{connection.Screen.Name} 正在显示 {name}" : connection.SetUp != null ? $"{name} 还没设置好，点这里开始设置，就能用 {connection.Screen.Name} 当屏幕" : connection.Switch != null ? $"{connection.Screen.Name} 切到 {name}（{connection.Label}）" : $"先和 {name} 配对，才能把 {connection.Screen.Name} 切给它";
     }
 
     private async Task UseConnectionAsync(Connection connection)
     {
-        if (!connection.Active && connection.Switch != null) await SwitchAsync([connection]);
+        if (connection.SetUp != null) connection.SetUp();
+        else if (!connection.Active && connection.Switch != null) await SwitchAsync([connection]);
         else Status.Text = Explain(connection) + "。";
     }
 
     private Button DrawTag(Connection connection)
     {
-        string name = connection.Computer.Device.Name;
+        string name = connection.Computer.Device.Name, muted = connection.SetUp != null ? DeviceArt.Mix(connection.Screen.Color, WireDiagram.Ground) : connection.Screen.Color;
         var tag = new Button
         {
-            Content = new TextBlock { Text = connection.Label.Replace("DisplayPort", "DP"), FontSize = 10.5, FontWeight = connection.Active ? FontWeights.SemiBold : FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = connection.Active ? Brushes.White : Brush(connection.Screen.Color) },
-            Height = TagHeight, Padding = new Thickness(4, 0, 4, 0), Background = connection.Active ? Brush(connection.Screen.Color) : Brushes.White, BorderBrush = Brush(connection.Screen.Color), BorderThickness = new Thickness(connection.Active ? 0 : 1),
+            Content = new TextBlock { Text = connection.Label.Replace("DisplayPort", "DP"), FontSize = 10.5, FontWeight = connection.Active ? FontWeights.SemiBold : FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = connection.Active ? Brushes.White : Brush(muted) },
+            Height = TagHeight, Padding = new Thickness(4, 0, 4, 0), Background = connection.Active ? Brush(connection.Screen.Color) : connection.SetUp != null ? Brush(WireDiagram.Ground) : Brushes.White, BorderBrush = Brush(muted), BorderThickness = new Thickness(connection.Active ? 0 : 1),
             ToolTip = Explain(connection),
         };
         System.Windows.Automation.AutomationProperties.SetName(tag, $"{connection.Screen.Name}，{name}，{connection.Label}");

@@ -15,7 +15,8 @@ internal sealed class WireDiagram : FrameworkElement
     /// <param name="Lane">The height at which they go across.</param>
     public sealed record Group(string Color, double Start, double Lane, List<Wire> Wires);
     /// <param name="Moving">The screen is being switched to it, which takes some seconds: the wire flows from the computer to the screen.</param>
-    public sealed record Wire(double End, bool Active, bool Moving, string Tip, Action Click);
+    /// <param name="Ready">False draws it dashed: the computer has to be set up before the screen can show it.</param>
+    public sealed record Wire(double End, bool Active, bool Moving, bool Ready, string Tip, Action Click);
 
     public const string Ground = "#E8EDF7";
     private readonly double top, bottom;
@@ -88,7 +89,7 @@ internal sealed class WireDiagram : FrameworkElement
         void Draw(Group group, bool active, Brush brush, double width)
         {
             foreach (var wire in group.Wires.Where(wire => wire.Active == active))
-                drawing.DrawGeometry(null, new Pen(brush, width) { LineJoin = PenLineJoin.Round }, Path(Start(group), group.Lane, wire.End));
+                drawing.DrawGeometry(null, new Pen(brush, width) { LineJoin = PenLineJoin.Round, DashStyle = wire.Ready ? DashStyles.Solid : new DashStyle([3.5, 3], 0), DashCap = PenLineCap.Flat }, Path(Start(group), group.Lane, wire.End));
         }
         // Mixed with the ground and not transparent: wires of one screen share a part of the way, which must not get darker.
         void DrawThin(Group group) => Draw(group, false, DeviceArt.Brush(DeviceArt.Mix(group.Color, Ground)), 1.8);
