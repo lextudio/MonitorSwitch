@@ -1,0 +1,125 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace MonitorSwitch;
+
+/// <summary>One display that answers DDC/CI, with the input sources it says it has.</summary>
+public sealed record MonitorInfo(int Index, string Name, uint Current, IReadOnlyList<uint> Inputs);
+
+/// <summary>Reads and sets the input source (VCP code 0x60) over DDC/CI.</summary>
+public static class Ddc
+{
+    private const byte InputSource = 0x60;
+
+    public static string InputName(uint code) => code switch
+    {
+        0x01 => "VGA 1",
+        0x02 => "VGA 2",
+        0x03 => "DVI 1",
+        0x04 => "DVI 2",
+        0x0F => "DisplayPort 1",
+        0x10 => "DisplayPort 2",
+        0x11 => "HDMI 1",
+        0x12 => "HDMI 2",
+        _ => $"输入 0x{code:X2}",
+    };
+
+    public static List<MonitorInfo> Query()
+    {
+        var result = new List<MonitorInfo>();
+        ForEachMonitor((index, monitor) =>
+        {
+            if (!GetVCPFeatureAndVCPFeatureReply(monitor.Handle, InputSource, IntPtr.Zero, out uint current, out _))
+                return;
+            string capabilities = Capabilities(monitor.Handle);
+            var list = Regex.Match(capabilities, @"[ )]60\(([0-9A-Fa-f ]+)\)");
+            var inputs = list.Success
+                ? list.Groups[1].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(v => Convert.ToUInt32(v, 16)).ToList()
+                : new List<uint> { 0x0F, 0x11, 0x12 };
+            var model = Regex.Match(capabilities, @"model\(([^)]*)\)");
+            result.Add(new MonitorInfo(index, model.Success ? model.Groups[1].Value : monitor.Description, current & 0xFF, inputs));
+        });
+        return result;
+    }
+
+    /// <summary>Asks the monitor with this index to show another input. False when it refuses the command.</summary>
+    public static bool SetInput(int monitorIndex, uint input)
+    {
+        bool done = false;
+        ForEachMonitor((index, monitor) =>
+        {
+            if (index == monitorIndex)
+                done = SetVCPFeature(monitor.Handle, InputSource, input);
+        });
+        return done;
+    }
+
+    private static string Capabilities(IntPtr handle)
+    {
+        if (!GetCapabilitiesStringLength(handle, out uint length) || length == 0)
+            return "";
+        var text = new StringBuilder((int)length);
+        return CapabilitiesRequestAndCapabilitiesReply(handle, text, length) ? text.ToString() : "";
+    }
+
+    private static void ForEachMonitor(Action<int, PhysicalMonitor> action)
+    {
+        int index = 0;
+        EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (screen, _, _, _) =>
+        {
+            if (!GetNumberOfPhysicalMonitorsFromHMONITOR(screen, out uint count) || count == 0)
+                return true;
+            var monitors = new PhysicalMonitor[count];
+            if (!GetPhysicalMonitorsFromHMONITOR(screen, count, monitors))
+                return true;
+            try
+            {
+                foreach (var monitor in monitors)
+                    action(index++, monitor);
+            }
+            finally
+            {
+                DestroyPhysicalMonitors(count, monitors);
+            }
+            return true;
+        }, IntPtr.Zero);
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct PhysicalMonitor
+    {
+        public IntPtr Handle;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+        public string Description;
+    }
+
+    private delegate bool MonitorProc(IntPtr monitor, IntPtr dc, IntPtr rect, IntPtr data);
+
+    [DllImport("user32.dll")]
+    private static extern bool EnumDisplayMonitors(IntPtr dc, IntPtr clip, MonitorProc callback, IntPtr data);
+
+    [DllImport("dxva2.dll")]
+    private static extern bool GetNumberOfPhysicalMonitorsFromHMONITOR(IntPtr monitor, out uint count);
+
+    [DllImport("dxva2.dll", CharSet = CharSet.Unicode)]
+    private static extern bool GetPhysicalMonitorsFromHMONITOR(IntPtr monitor, uint count, [Out] PhysicalMonitor[] monitors);
+
+    [DllImport("dxva2.dll")]
+    private static extern bool DestroyPhysicalMonitors(uint count, PhysicalMonitor[] monitors);
+
+    [DllImport("dxva2.dll")]
+    private static extern bool GetCapabilitiesStringLength(IntPtr monitor, out uint length);
+
+    [DllImport("dxva2.dll", CharSet = CharSet.Ansi)]
+    private static extern bool CapabilitiesRequestAndCapabilitiesReply(IntPtr monitor, StringBuilder capabilities, uint length);
+
+    [DllImport("dxva2.dll")]
+    private static extern bool GetVCPFeatureAndVCPFeatureReply(IntPtr monitor, byte code, IntPtr type, out uint current, out uint maximum);
+
+    [DllImport("dxva2.dll")]
+    private static extern bool SetVCPFeature(IntPtr monitor, byte code, uint value);
+}
