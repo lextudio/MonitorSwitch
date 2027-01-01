@@ -17,9 +17,20 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        PlatformText.Text = "MONITOR SWITCH  ·  " + (OperatingSystem.IsWindows() ? "WINDOWS" : "MAC");
+        PlatformText.Text = $"MonitorSwitch {PeerUpdate.ThisVersion}  ·  {MachineName}";
         SourceInitialized += (_, _) => WindowsTray.Attach(this);
-        Loaded += async (_, _) => { MacWindowChrome.Apply(); await RefreshAsync(); };
+        Loaded += async (_, _) => { MacWindowChrome.Apply(); await RefreshAsync(); StartPeers(); Started(); };
+        Closed += (_, _) => StopPeers();
+    }
+
+    private async void Started()
+    {
+        PeerUpdate.ReportStarted();
+        if (Environment.GetCommandLineArgs().Contains("--minimized")) WindowState = WindowState.Minimized;
+        if (Environment.GetCommandLineArgs().Contains("--updated")) Status.Text = $"已更新到 {PeerUpdate.ThisVersion}。";
+        // The program before needs a moment to end.
+        await Task.Delay(TimeSpan.FromSeconds(10));
+        try { PeerUpdate.RemovePrevious(); } catch (Exception) { /* next time */ }
     }
 
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await RefreshAsync();
@@ -38,8 +49,11 @@ public partial class MainWindow : Window
         {
             var found = await DisplayService.ListAsync();
             displays.Clear(); displays.AddRange(found);
+            LearnOwnInputs();
+            LearnFromPeers();
             selectedDisplay = displays.FirstOrDefault(d => d.Selector == previous) ?? displays.FirstOrDefault();
             Render();
+            peers?.Update();
             Status.Text = displays.Count == 0 ? "没有找到显示器。请检查连接和 DDC/CI 设置。" : selectedDisplay!.Inputs != null ? "接口由显示器报告，可右键填写各接口所连的设备。" : "端口为常见输入代码，请按显示器的实际接口编辑。";
         }
         catch (Exception ex) { Status.Text = ex.Message; }
@@ -57,102 +71,8 @@ public partial class MainWindow : Window
             button.Click += (_, _) => { selectedDisplay = display; Render(); };
             MonitorList.Children.Add(button);
         }
+        RenderPeers();
         PageHost.Content = selectedDisplay == null ? new TextBlock { Text = "连接一台显示器开始使用", Foreground = Brush("#8B93A2"), FontSize = 18, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center } : CreateMonitorPage(selectedDisplay);
-    }
-
-    private UIElement CreateMonitorPage(DisplayInfo display)
-    {
-        var panel = new StackPanel();
-        var scroll = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-        panel.Children.Add(new TextBlock { Text = "显示器", FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Brush("#8C94A3"), Margin = new Thickness(0, 0, 0, 7) });
-        panel.Children.Add(new TextBlock { Text = display.Name, FontSize = 29, FontWeight = FontWeights.SemiBold, Foreground = Brush("#242938") });
-        panel.Children.Add(new TextBlock { Text = $"{display.Manufacturer}  ·  已连接", FontSize = 13, Foreground = Brush("#8A92A1"), Margin = new Thickness(1, 6, 0, 22) });
-
-        var entries = settings.ForDisplay(display);
-        var toolbar = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
-        var add = new Button { Content = "+  添加接口", Padding = new Thickness(12, 7, 12, 7), Background = Brush("#E9EDF5"), Foreground = Brush("#4D668D"), HorizontalAlignment = HorizontalAlignment.Right };
-        DockPanel.SetDock(add, Dock.Right); toolbar.Children.Add(add);
-        toolbar.Children.Add(new TextBlock { Text = "左键切换设备 · 右键编辑或删除", Foreground = Brush("#8C94A3"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center });
-        panel.Children.Add(toolbar);
-        add.Click += (_, _) => { var entry = new InputEntry(); if (EditEntry(entry, true)) { entries.Add(entry); Save(); Render(); } };
-        panel.Children.Add(CreateConnectionDiagram(display, entries));
-        panel.Children.Add(new TextBlock { Text = $"DISPLAY ID  {display.Selector}" + (OperatingSystem.IsWindows() ? "" : $"\nEDID  {display.Edid}"), Foreground = Brush("#ADB3BE"), FontSize = 10, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 0, 0, 0) });
-        return scroll;
-    }
-
-    private UIElement CreateConnectionDiagram(DisplayInfo display, List<InputEntry> entries)
-    {
-        var container = new Border { Background = Brush("#E8EDF7"), CornerRadius = new CornerRadius(18), Padding = new Thickness(20, 20, 20, 18), Margin = new Thickness(0, 0, 0, 25) };
-        var diagram = new StackPanel(); container.Child = diagram;
-        var screen = new Border { Width = 220, Height = 128, Padding = new Thickness(5), CornerRadius = new CornerRadius(10), Background = Brush("#424D61"), HorizontalAlignment = HorizontalAlignment.Center };
-        var gradient = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
-        gradient.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#A9C4F0"), 0));
-        gradient.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#A3A8DE"), 0.55));
-        gradient.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#E3BFD3"), 1));
-        screen.Child = new Border { Background = gradient, CornerRadius = new CornerRadius(4), Child = new TextBlock { Text = display.Name, Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
-        diagram.Children.Add(screen);
-        diagram.Children.Add(new Border { Width = 20, Height = 10, Background = Brush("#AEB9CC"), HorizontalAlignment = HorizontalAlignment.Center });
-        diagram.Children.Add(new Border { Width = 75, Height = 5, CornerRadius = new CornerRadius(3), Background = Brush("#AEB9CC"), HorizontalAlignment = HorizontalAlignment.Center });
-        if (entries.Count == 0) return container;
-        int activeIndex = display.Current.HasValue ? entries.FindIndex(e => e.Code == display.Current.Value) : -1;
-        Brush wire = Brush("#AABAD2");
-        Brush activeWire = Brush("#5384D1");
-        diagram.Children.Add(new Border { Width = activeIndex >= 0 ? 3 : 2, Height = 25, Background = activeIndex >= 0 ? activeWire : wire, HorizontalAlignment = HorizontalAlignment.Center });
-        var grid = new Grid { MinWidth = entries.Count * 118.0, HorizontalAlignment = HorizontalAlignment.Stretch };
-        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(20) });
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        for (int i = 0; i < entries.Count; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        for (int i = 0; i < entries.Count; i++)
-        {
-            var entry = entries[i]; bool active = entry.Code == display.Current;
-            var junction = new Grid(); Grid.SetColumn(junction, i); grid.Children.Add(junction);
-            junction.ColumnDefinitions.Add(new ColumnDefinition()); junction.ColumnDefinitions.Add(new ColumnDefinition());
-            double root = entries.Count / 2.0;
-            double target = activeIndex + 0.5;
-            bool OnActivePath(double midpoint) => activeIndex >= 0 && midpoint > Math.Min(root, target) && midpoint < Math.Max(root, target);
-            bool leftActive = OnActivePath(i + 0.25);
-            bool rightActive = OnActivePath(i + 0.75);
-            if (i > 0) junction.Children.Add(new Border { Background = leftActive ? activeWire : wire, Height = leftActive ? 3 : 2, VerticalAlignment = VerticalAlignment.Top });
-            if (i < entries.Count - 1)
-            {
-                var right = new Border { Background = rightActive ? activeWire : wire, Height = rightActive ? 3 : 2, VerticalAlignment = VerticalAlignment.Top };
-                Grid.SetColumn(right, 1); junction.Children.Add(right);
-            }
-            var branch = new Border { Background = i == activeIndex ? activeWire : wire, Width = i == activeIndex ? 3 : 2, Height = 20, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top };
-            Grid.SetColumnSpan(branch, 2); junction.Children.Add(branch);
-            var device = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
-            string iconType = entry.Type == "未知" && active && string.IsNullOrWhiteSpace(entry.Name) ? DisplayService.ThisSystem : entry.Type;
-            bool mini = entry.Name.Contains("mini", StringComparison.OrdinalIgnoreCase);
-            bool tower = entry.Name.Contains("pc", StringComparison.OrdinalIgnoreCase) || entry.Name.Contains("desktop", StringComparison.OrdinalIgnoreCase);
-            if (mini)
-            {
-                device.Children.Add(new Border { Width = 65, Height = 40, CornerRadius = new CornerRadius(9), Background = Brush("#D4DCE9"), BorderBrush = Brush("#A9B5C8"), BorderThickness = new Thickness(1), Child = DeviceIcon(iconType, active), Margin = new Thickness(0, 4, 0, 4) });
-            }
-            else if (tower)
-            {
-                device.Children.Add(new Border { Width = 39, Height = 48, CornerRadius = new CornerRadius(5), Background = Brush("#637187"), Padding = new Thickness(4), Child = new Border { Background = Brush("#F8FAFD"), CornerRadius = new CornerRadius(2), Child = DeviceIcon(iconType, active) } });
-            }
-            else
-            {
-                var deviceScreen = new Border { Width = 62, Height = 43, Padding = new Thickness(3), CornerRadius = new CornerRadius(5), Background = Brush("#637187"), Child = new Border { Background = Brush("#F8FAFD"), CornerRadius = new CornerRadius(2), Child = DeviceIcon(iconType, active) } };
-                device.Children.Add(deviceScreen);
-                device.Children.Add(new Border { Width = 74, Height = 5, CornerRadius = new CornerRadius(2), Background = Brush("#A9B5C8"), HorizontalAlignment = HorizontalAlignment.Center });
-            }
-            string label = string.IsNullOrWhiteSpace(entry.Name) ? (iconType == DisplayService.ThisSystem && active ? (OperatingSystem.IsWindows() ? "这台电脑（推测）" : "这台 Mac（推测）") : entry.Type == "未知" ? "未知设备" : entry.Type + " 设备") : entry.Name;
-            device.Children.Add(new TextBlock { Text = label, FontWeight = FontWeights.SemiBold, Foreground = Brush("#4C5C76"), FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 112, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 7, 0, 2) });
-            device.Children.Add(new TextBlock { Text = InputName(entry.Code), Foreground = Brush("#8798B1"), FontSize = 10, HorizontalAlignment = HorizontalAlignment.Center });
-            var deviceButton = new Button { Content = device, Background = Brushes.Transparent, Padding = new Thickness(6, 2, 6, 4), HorizontalContentAlignment = HorizontalAlignment.Center, ToolTip = $"{label} · 左键切换，右键编辑" };
-            deviceButton.Click += async (_, _) => await SwitchDeviceAsync(display, entry);
-            var menu = new ContextMenu();
-            var editItem = new MenuItem { Header = "编辑设备…" };
-            editItem.Click += (_, _) => { if (EditEntry(entry, false)) { Save(); Render(); } };
-            var removeItem = new MenuItem { Header = "删除接口" };
-            removeItem.Click += (_, _) => { entries.Remove(entry); Save(); Render(); };
-            menu.Items.Add(editItem); menu.Items.Add(removeItem); deviceButton.ContextMenu = menu;
-            Grid.SetColumn(deviceButton, i); Grid.SetRow(deviceButton, 1); grid.Children.Add(deviceButton);
-        }
-        diagram.Children.Add(new ScrollViewer { Content = grid, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled });
-        return container;
     }
 
     private async Task SwitchDeviceAsync(DisplayInfo display, InputEntry entry)
@@ -193,10 +113,10 @@ public partial class MainWindow : Window
         finally { busy = false; }
     }
 
-    private static UIElement DeviceIcon(string type, bool active)
+    private static FrameworkElement DeviceIcon(string type, bool active, string? tint = null)
     {
         var canvas = new Canvas { Width = 24, Height = 24, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        Brush color = Brush(active ? "#5A83C5" : "#7B879B");
+        Brush color = Brush(tint ?? (active ? "#3F74CB" : "#66738A"));
         void Shape(string data, Brush fill)
         {
             canvas.Children.Add(new System.Windows.Shapes.Path { Data = Geometry.Parse(data), Fill = fill });
@@ -220,28 +140,6 @@ public partial class MainWindow : Window
                 break;
         }
         return canvas;
-    }
-
-    private bool EditEntry(InputEntry entry, bool adding)
-    {
-        var dialog = new Window { Title = adding ? "添加输入接口" : "编辑设备", Width = 400, Height = 325, Owner = this, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Brush("#F7F7FA") };
-        var panel = new StackPanel { Margin = new Thickness(22) };
-        dialog.Content = panel;
-        panel.Children.Add(new TextBlock { Text = "输入代码（十进制，例如 HDMI 1 = 17）" });
-        var code = new TextBox { Text = entry.Code.ToString(), Margin = new Thickness(0, 4, 0, 10) }; panel.Children.Add(code);
-        panel.Children.Add(new TextBlock { Text = "设备名称" });
-        var name = new TextBox { Text = entry.Name, Margin = new Thickness(0, 4, 0, 10) }; panel.Children.Add(name);
-        panel.Children.Add(new TextBlock { Text = "设备类型" });
-        var type = new ComboBox { Margin = new Thickness(0, 4, 0, 16) };
-        foreach (string value in new[] { "未知", "macOS", "Windows", "Linux", "游戏机", "其他" }) type.Items.Add(value);
-        type.SelectedItem = entry.Type; if (type.SelectedIndex < 0) type.SelectedIndex = 0; panel.Children.Add(type);
-        var save = new Button { Content = "保存", Padding = new Thickness(14, 7, 14, 7), Background = Brush("#DCE9FC"), Foreground = Brush("#315C9F"), HorizontalAlignment = HorizontalAlignment.Right }; panel.Children.Add(save);
-        save.Click += (_, _) =>
-        {
-            if (!int.TryParse(code.Text, out int value) || value < 1 || value > 255) { MessageBox.Show("输入代码必须是 1 到 255 之间的整数。"); return; }
-            entry.Code = value; entry.Name = name.Text.Trim(); entry.Type = (string)type.SelectedItem; dialog.DialogResult = true;
-        };
-        return dialog.ShowDialog() == true;
     }
 
     private void Save() { try { settings.Save(); } catch (Exception ex) { MessageBox.Show($"无法保存设置：{ex.Message}"); } }
@@ -286,6 +184,12 @@ internal sealed class DisplayInfo
     public int? Current { get; set; }
     /// <summary>The inputs the monitor says it has; null when nobody asked it.</summary>
     public List<int>? Inputs { get; set; }
+    /// <summary>Maker and time of making from the EDID. The product number is left out: many displays have another one for each input.</summary>
+    public string PeerKey { get; set; } = "";
+    public string Serial { get; set; } = "";
+    /// <summary>The input this computer is connected to, as far as known.</summary>
+    public int? OwnInput { get; set; }
+    public bool OwnInputSure { get; set; }
     public static List<DisplayInfo> Parse(string output)
     {
         var displays = new List<DisplayInfo>(); DisplayInfo? current = null;
@@ -297,7 +201,14 @@ internal sealed class DisplayInfo
             var detail = Regex.Match(line, @"^\s*-\s*([^:]+):\s*(.*)$");
             if (!detail.Success) continue;
             if (detail.Groups[1].Value.Trim() == "Manufacturer") current.Manufacturer = detail.Groups[2].Value.Trim();
-            if (detail.Groups[1].Value.Trim() == "EDID UUID") current.Edid = detail.Groups[2].Value.Trim();
+            if (detail.Groups[1].Value.Trim() == "AN Serial" && detail.Groups[2].Value.Trim() is var serial && serial != "(null)") current.Serial = serial;
+            if (detail.Groups[1].Value.Trim() == "EDID UUID")
+            {
+                current.Edid = detail.Groups[2].Value.Trim();
+                // 5A6330AE-0000-0000-021B-0104A5341D78: the maker and product, then the week and year of making.
+                var parts = current.Edid.Split('-');
+                if (parts.Length == 5 && parts[0].Length == 8) current.PeerKey = (parts[0][..4] + "-" + parts[3]).ToUpperInvariant();
+            }
         }
         return displays;
     }
@@ -345,12 +256,29 @@ internal sealed class InputEntry
     public int Code { get; set; } = 17;
     public string Name { get; set; } = "";
     public string Type { get; set; } = "未知";
+    // Learned from the computer itself over the network; what the user has typed above goes first.
+    public string? PeerId { get; set; }
+    public string PeerName { get; set; } = "";
+    public string PeerType { get; set; } = "未知";
+    public string PeerForm { get; set; } = "";
+    public bool PeerSure { get; set; }
+    public void ForgetPeer() => (PeerId, PeerName, PeerType, PeerForm, PeerSure) = (null, "", "未知", "", false);
 }
 
 internal sealed class Settings
 {
-    private static readonly string FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MonitorSwitch", OperatingSystem.IsWindows() ? "windows-settings.json" : "macos-settings.json");
+    /// <summary>MONITORSWITCH_DATA gives a second copy on one computer its own folder, for tests.</summary>
+    public static readonly string Folder = Environment.GetEnvironmentVariable("MONITORSWITCH_DATA") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MonitorSwitch");
+    private static readonly string FileName = Path.Combine(Folder, OperatingSystem.IsWindows() ? "windows-settings.json" : "macos-settings.json");
     public Dictionary<string, List<InputEntry>> Displays { get; set; } = new();
+    /// <summary>The input of this computer on each display, kept for the times the display shows another one.</summary>
+    public Dictionary<string, int> OwnInputs { get; set; } = new();
+    public string PeerId { get; set; } = Guid.NewGuid().ToString();
+    public bool FindPeers { get; set; } = true;
+    /// <summary>Signs the updates this computer hands over.</summary>
+    public string? PrivateKey { get; set; }
+    /// <summary>The paired computers, by id, with the key that has to sign their updates.</summary>
+    public Dictionary<string, string> Trusted { get; set; } = new();
     public List<InputEntry> ForDisplay(DisplayInfo display)
     {
         if (!Displays.TryGetValue(display.Selector, out var list)) Displays[display.Selector] = list = (display.Inputs ?? new List<int> { 17, 18, 15 }).Select(code => new InputEntry { Code = code }).ToList();
@@ -361,7 +289,14 @@ internal sealed class Settings
         try { return File.Exists(FileName) ? JsonSerializer.Deserialize<Settings>(File.ReadAllText(FileName)) ?? new Settings() : new Settings(); }
         catch (Exception) { return new Settings(); }
     }
-    public void Save() { Directory.CreateDirectory(Path.GetDirectoryName(FileName)!); File.WriteAllText(FileName, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true })); }
+    public void Save() { Directory.CreateDirectory(Path.GetDirectoryName(FileName)!);
+        var options = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write };
+        // It has the private key in it. On Windows the folder is private already.
+        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        using var file = new StreamWriter(FileName, options);
+        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(FileName, UnixFileMode.UserRead | UnixFileMode.UserWrite); // it may be an older file
+        file.Write(JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+    }
 }
 
 internal static class M1Ddc

@@ -1,0 +1,172 @@
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Text.Json;
+
+namespace MonitorSwitch.Mac;
+
+/// <summary>Where a computer is connected to a display. <see cref="Key"/> and <see cref="Serial"/> name the display the same way on every system.</summary>
+internal sealed record PeerDisplay(string Key, string Serial, int Input, bool Sure);
+
+/// <summary>What a computer tells the others in its network.</summary>
+internal sealed record PeerMessage(string App, int Version, string Id, string Name, string System, string Form, string AppVersion, string PublicKey, int UpdatePort, bool Reply, List<PeerDisplay> Displays);
+
+internal sealed record Peer(string Id, string Name, string System, string Form, Version AppVersion, string PublicKey, IPAddress Address, int UpdatePort, List<PeerDisplay> Displays, bool Online);
+
+/// <summary>
+/// Finds the other computers that run MonitorSwitch in the local network, by UDP multicast. Nothing proves who sent a message, so
+/// messages only name devices: none of them can switch a display or change the program. An update needs a pairing, see <see cref="PeerUpdate"/>.
+/// </summary>
+internal sealed class LanPeers : IDisposable
+{
+    private const int Port = 47823, MaxPeers = 32, MaxDisplays = 16;
+    private static readonly IPAddress Group = IPAddress.Parse("239.255.77.83");
+    private static readonly TimeSpan Interval = TimeSpan.FromSeconds(10), Lifetime = TimeSpan.FromSeconds(35);
+
+    private readonly Func<PeerMessage> describe;
+    private readonly Action changed;
+    private readonly string ownId;
+    private readonly Socket socket;
+    private readonly CancellationTokenSource stop = new();
+    private readonly Dictionary<string, (PeerMessage Message, IPAddress Address, DateTime Seen)> peers = new();
+    private volatile byte[] announcement = Array.Empty<byte>(), reply = Array.Empty<byte>();
+    private string lastOnline = "";
+
+    /// <param name="describe">What to say about this computer; called by <see cref="Update"/>.</param>
+    /// <param name="changed">A computer came, went or changed. Called on any thread.</param>
+    public LanPeers(string ownId, Func<PeerMessage> describe, Action changed)
+    {
+        (this.ownId, this.describe, this.changed) = (ownId, describe, changed);
+        socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+        try
+        {
+            socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+            socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastTimeToLive, 1); // this network only
+            socket.Bind(new IPEndPoint(IPAddress.Any, Port));
+        }
+        catch { socket.Dispose(); throw; }
+        Update();
+        _ = Task.Run(ReceiveAsync);
+        _ = Task.Run(AnnounceAsync);
+    }
+
+    public List<Peer> Peers
+    {
+        get
+        {
+            lock (peers)
+                return peers.Values.Select(peer => new Peer(peer.Message.Id, peer.Message.Name, peer.Message.System, peer.Message.Form, Version.Parse(peer.Message.AppVersion), peer.Message.PublicKey, peer.Address, peer.Message.UpdatePort, peer.Message.Displays, DateTime.UtcNow - peer.Seen < Lifetime))
+                    .OrderBy(peer => peer.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+    }
+
+    /// <summary>Takes over what this computer has found out about its displays; the next announcement says it.</summary>
+    public void Update()
+    {
+        var message = describe();
+        (announcement, reply) = (JsonSerializer.SerializeToUtf8Bytes(message), JsonSerializer.SerializeToUtf8Bytes(message with { Reply = true }));
+    }
+
+    private async Task AnnounceAsync()
+    {
+        while (!stop.IsCancellationRequested)
+        {
+            // Every network card: the default one can be that of a virtual machine or a VPN.
+            foreach (var address in LocalAddresses())
+            {
+                try { socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.AddMembership, new MulticastOption(Group, address)); }
+                catch (SocketException) { /* a member already */ }
+                catch (ObjectDisposedException) { return; }
+                try
+                {
+                    socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastInterface, address.GetAddressBytes());
+                    socket.SendTo(announcement, new IPEndPoint(Group, Port));
+                }
+                catch (SocketException) { /* this card has no network now */ }
+                catch (ObjectDisposedException) { return; }
+            }
+            NotifyWhenOnlineChanged();
+            try { await Task.Delay(Interval, stop.Token); } catch (OperationCanceledException) { return; }
+        }
+    }
+
+    private async Task ReceiveAsync()
+    {
+        var buffer = new byte[8192];
+        while (!stop.IsCancellationRequested)
+        {
+            SocketReceiveFromResult received;
+            try { received = await socket.ReceiveFromAsync(buffer, SocketFlags.None, new IPEndPoint(IPAddress.Any, 0), stop.Token); }
+            catch (SocketException) { continue; } // e.g. an answer to a computer that is gone
+            catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException) { return; }
+            if (Read(buffer.AsSpan(0, received.ReceivedBytes)) is not { } message || message.Id == ownId) continue;
+            bool isNew;
+            lock (peers)
+            {
+                bool known = peers.TryGetValue(message.Id, out var old);
+                if (!known && peers.Count >= MaxPeers) continue;
+                isNew = !known || !Same(old.Message, message);
+                peers[message.Id] = (message, ((IPEndPoint)received.RemoteEndPoint).Address, DateTime.UtcNow);
+            }
+            if (isNew) changed(); else NotifyWhenOnlineChanged();
+            // An answer straight to the sender also passes a firewall that lets no announcement in.
+            if (!message.Reply)
+                try { socket.SendTo(reply, received.RemoteEndPoint); }
+                catch (SocketException) { }
+                catch (ObjectDisposedException) { return; }
+        }
+    }
+
+    private void NotifyWhenOnlineChanged()
+    {
+        string online = string.Join(",", Peers.Where(peer => peer.Online).Select(peer => peer.Id));
+        if (Interlocked.Exchange(ref lastOnline, online) != online) changed();
+    }
+
+    private static bool Same(PeerMessage a, PeerMessage b) => a.Name == b.Name && a.System == b.System && a.Form == b.Form && a.AppVersion == b.AppVersion && a.PublicKey == b.PublicKey && a.UpdatePort == b.UpdatePort && a.Displays.SequenceEqual(b.Displays);
+
+    // Anybody in the network can send here, so nothing is taken as it comes.
+    private static PeerMessage? Read(ReadOnlySpan<byte> data)
+    {
+        PeerMessage? message;
+        try { message = JsonSerializer.Deserialize<PeerMessage>(data); }
+        catch (JsonException) { return null; }
+        if (message is not { App: "MonitorSwitch", Version: 1, Displays: not null } || !Guid.TryParse(message.Id, out _)
+            || message.PublicKey is not { Length: > 0 and < 300 } || message.UpdatePort is < 1 or > 65535) return null;
+        string name = Text(message.Name, 40);
+        if (name.Length == 0) return null;
+        return message with
+        {
+            Name = name,
+            System = message.System is "Windows" or "macOS" or "Linux" ? message.System : "未知",
+            AppVersion = Version.TryParse(message.AppVersion, out var version) ? version.ToString() : "0.0",
+            Form = message.Form is DeviceArt.Laptop or DeviceArt.Mini or DeviceArt.Tower or DeviceArt.AllInOne ? message.Form : "",
+            Displays = message.Displays.Where(display => display is { Key.Length: > 0, Input: > 0 and < 256 }).Take(MaxDisplays)
+                .Select(display => display with { Key = Text(display.Key, 40), Serial = Text(display.Serial, 40) }).ToList(),
+        };
+    }
+
+    private static string Text(string? text, int length)
+    {
+        string clean = new((text ?? "").Where(c => !char.IsControl(c)).Take(length).ToArray());
+        return clean.Trim();
+    }
+
+    private static List<IPAddress> LocalAddresses()
+    {
+        try
+        {
+            return NetworkInterface.GetAllNetworkInterfaces()
+                .Where(card => card.OperationalStatus == OperationalStatus.Up && card.SupportsMulticast && card.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+                .SelectMany(card => card.GetIPProperties().UnicastAddresses)
+                .Select(address => address.Address).Where(address => address.AddressFamily == AddressFamily.InterNetwork).ToList();
+        }
+        catch (NetworkInformationException) { return new List<IPAddress>(); }
+    }
+
+    public void Dispose()
+    {
+        stop.Cancel();
+        socket.Dispose();
+    }
+}
