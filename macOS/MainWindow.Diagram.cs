@@ -4,10 +4,10 @@ using System.Windows.Media;
 
 namespace MonitorSwitch.Mac;
 
-// One picture of everything: the screens above, the computers below, and a wire for each connection in the color of its screen.
+// One picture of everything: the computers in the middle, the screens above and below them, and a wire for each connection in the color of its screen.
 public partial class MainWindow
 {
-    private const double CardWidth = 150, CardSpace = 168, ScreenSpace = 230, TagHeight = 24, WireTop = 201, LaneHeight = 17;
+    private const double CardWidth = 150, CardSpace = 168, CardHeight = 136, ScreenSpace = 230, TitleHeight = 40, TagHeight = 24, LaneHeight = 15;
     private static readonly string[] ScreenColors = ["#3F74CB", "#D9772B", "#2F9468", "#8A5FC4", "#C04A6B"];
 
     /// <summary>A screen of the picture. <see cref="Display"/> or <see cref="Tablet"/> is what it stands for.</summary>
@@ -75,7 +75,8 @@ public partial class MainWindow
         string NextColor() => ScreenColors[screens.Count % ScreenColors.Length];
         var online = peers?.Peers.Where(peer => peer.Online).ToList() ?? [];
 
-        foreach (var display in displays)
+        // By name, so that nothing moves when a screen is switched.
+        foreach (var display in displays.OrderBy(display => display.Name, StringComparer.CurrentCulture).ThenBy(KeyOf, StringComparer.Ordinal))
         {
             var screen = new ScreenNode { Name = display.Name, Color = NextColor(), Display = display };
             screens.Add(screen);
@@ -96,7 +97,7 @@ public partial class MainWindow
                     && settings.ForDisplay(display).FirstOrDefault(entry => entry.Code == at.Input) is { } shared && !screen.Connections.Any(connection => connection.Entry == shared && connection.Computer.Key == peer.Id))
                     Connect(screen, Other(peer), InputName(shared.Code), false, () => SwitchDeviceAsync(display, shared), shared);
         }
-        foreach (var tablet in AllTablets())
+        foreach (var tablet in AllTablets().OrderBy(tablet => tablet.Name, StringComparer.CurrentCulture).ThenBy(tablet => tablet.Id, StringComparer.Ordinal))
         {
             var screen = new ScreenNode { Name = tablet.Name, Color = NextColor(), Tablet = tablet };
             screens.Add(screen);
@@ -120,52 +121,177 @@ public partial class MainWindow
         // This computer and the paired ones are in the picture also without a screen, as one with its own panel only.
         Own();
         foreach (var peer in online.Where(IsPaired)) Other(peer);
-        // The computers stand near their screens, so fewer wires cross. Those without one stand at the end.
-        var ordered = computers.Values.Select((computer, place) => (computer, place)).OrderBy(item => item.computer.Connections.Select(connection => (double)screens.IndexOf(connection.Screen)).DefaultIfEmpty(screens.Count).Average()).ThenBy(item => item.place).Select(item => item.computer).ToList();
+        // This one first, then those with a name. A switch does not change the order.
+        var ordered = computers.Values.OrderBy(computer => computer.Device.Mine ? 0 : computer.Device.Type == "未知" ? 2 : 1).ThenBy(computer => computer.Device.Name, StringComparer.CurrentCulture).ThenBy(computer => computer.Key, StringComparer.Ordinal).ToList();
         return (screens, ordered);
+    }
+
+    private static string KeyOf(DisplayInfo display) => display.PeerKey.Length > 0 ? display.PeerKey + "/" + display.SerialHash : display.Selector;
+    private static string KeyOf(ScreenNode screen) => screen.Tablet?.Id ?? KeyOf(screen.Display!);
+
+    // Displays go above and tablets below, and the fuller side gives to the other. What the user has moved stays where it was put.
+    private (List<ScreenNode> Above, List<ScreenNode> Below) Arrange(List<ScreenNode> screens)
+    {
+        int half = (screens.Count + 1) / 2;
+        if (settings.Arrangement is not { } placed) return (screens.Take(half).ToList(), screens.Skip(half).ToList());
+        List<ScreenNode> Of(List<string> keys) => keys.Select(key => screens.FirstOrDefault(screen => KeyOf(screen) == key)).OfType<ScreenNode>().ToList();
+        var (above, below) = (Of(placed.Above), Of(placed.Below));
+        foreach (var screen in screens.Except(above).Except(below).ToList())
+            (above.Count < below.Count || above.Count == below.Count && screen.Display != null ? above : below).Add(screen);
+        return (above, below);
+    }
+
+    private void MoveScreen(ScreenNode screen, bool toAbove, int place)
+    {
+        var (above, below) = Arrange(Connections().Item1);
+        string key = KeyOf(screen);
+        var (up, down) = (above.Select(KeyOf).ToList(), below.Select(KeyOf).ToList());
+        // Those that are away now keep their side.
+        var all = up.Concat(down).ToHashSet();
+        var away = settings.Arrangement;
+        up.Remove(key);
+        down.Remove(key);
+        var side = toAbove ? up : down;
+        side.Insert(Math.Clamp(place, 0, side.Count), key);
+        up.AddRange(away?.Above.Where(other => !all.Contains(other)) ?? []);
+        down.AddRange(away?.Below.Where(other => !all.Contains(other)) ?? []);
+        settings.Arrangement = new ScreenArrangement { Above = up, Below = down };
+        Save();
+        Render();
     }
 
     private UIElement CreateSpace()
     {
         var (screens, computers) = Connections();
-        double width = Math.Max(640, Math.Max(screens.Count * ScreenSpace, computers.Count * CardSpace)), cardTop = WireTop + 26 + screens.Count * LaneHeight + 20;
-        for (int i = 0; i < screens.Count; i++) screens[i].Center = Math.Round(width * (i + 0.5) / screens.Count);
+        var (above, below) = Arrange(screens);
+        bool isMany = screens.Count > 2, isSingle = screens.Count == 1;
+        double size = isSingle ? 1 : 0.72, screenHeight = TitleHeight + Math.Round(150 * size);
+        double width = Math.Max(690, Math.Max(Math.Max(above.Count, below.Count) * ScreenSpace, computers.Count * CardSpace));
+        double Zone(int count) => 22 + (count - 1) * LaneHeight + 34;
+        double cardTop = screens.Count == 0 ? 212 : above.Count > 0 ? screenHeight + Zone(above.Count) : 14, cardBottom = cardTop + CardHeight;
+        double belowTop = cardBottom + Zone(below.Count), height = below.Count > 0 ? belowTop + screenHeight : cardBottom + 14;
+
+        foreach (var side in new[] { above, below })
+            for (int i = 0; i < side.Count; i++) side[i].Center = Math.Round(width * (i + 0.5) / side.Count);
+        // The tags of the screens above are at the upper edge of a card, the others at the lower one.
+        List<Connection> TagsOf(ComputerNode computer, List<ScreenNode> side) => computer.Connections.Where(connection => side.Contains(connection.Screen)).OrderBy(connection => side.IndexOf(connection.Screen)).ToList();
         for (int i = 0; i < computers.Count; i++)
         {
-            var computer = computers[i];
-            computer.Center = Math.Round(width * (i + 0.5) / computers.Count);
-            computer.Connections.Sort((a, b) => screens.IndexOf(a.Screen).CompareTo(screens.IndexOf(b.Screen)));
-            double step = Math.Min(74, (CardWidth - 4) / Math.Max(1, computer.Connections.Count));
-            for (int n = 0; n < computer.Connections.Count; n++) computer.Connections[n].X = computer.Center + (n - (computer.Connections.Count - 1) / 2.0) * step;
+            computers[i].Center = Math.Round(width * (i + 0.5) / computers.Count);
+            foreach (var side in new[] { above, below })
+            {
+                var tags = TagsOf(computers[i], side);
+                double step = Math.Min(74, (CardWidth - 4) / Math.Max(1, tags.Count));
+                for (int n = 0; n < tags.Count; n++) tags[n].X = computers[i].Center + (n - (tags.Count - 1) / 2.0) * step;
+            }
         }
 
-        var canvas = new Canvas { Width = width, HorizontalAlignment = HorizontalAlignment.Center };
+        var canvas = new Canvas { Width = width, Height = height, HorizontalAlignment = HorizontalAlignment.Center };
         void Place(FrameworkElement element, double center, double top, double elementWidth)
         {
             element.Width = elementWidth;
             Canvas.SetLeft(element, center - elementWidth / 2); Canvas.SetTop(element, top);
             canvas.Children.Add(element);
         }
-        var wires = new WireDiagram(width, cardTop - TagHeight / 2, screens.Select((screen, lane) => new WireDiagram.Group(screen.Color, screen.Center, WireTop + 24 + lane * LaneHeight, screen.Connections.Select(connection => new WireDiagram.Wire(connection.X, connection.Active, IsMoving(connection), connection.SetUp == null, Explain(connection), async () => await UseConnectionAsync(connection))).ToList())).ToList(), WireTop);
-        wires.SharedClick += () => Status.Text = "这一段是几台电脑共用的。请点靠近电脑的那一段，或者电脑上面的接口。";
+        WireDiagram.Group Wires(ScreenNode screen, double from, double lane, double to) => new(screen.Color, screen.Center, from, lane, to, screen.Connections.Select(connection
+            => new WireDiagram.Wire(screen, connection.Computer, connection.X, connection.Active, IsMoving(connection), connection.SetUp == null, isMany, Explain(connection), async () => await UseConnectionAsync(connection))).ToList());
+        var wires = new WireDiagram(width, height,
+        [
+            .. above.Select((screen, lane) => Wires(screen, screenHeight, screenHeight + 22 + lane * LaneHeight, cardTop)),
+            .. below.Select((screen, lane) => Wires(screen, belowTop, belowTop - 22 - lane * LaneHeight, cardBottom)),
+        ]);
+        wires.SharedClick += () => Status.Text = "这一段是几台电脑共用的。请点靠近电脑的那一段，或者电脑边上的接口。";
         canvas.Children.Add(wires);
-        foreach (var screen in screens) Place(DrawScreen(screen), screen.Center, 0, ScreenSpace - 2);
+        // With many screens only the wires in use are drawn, and the pointer or the keyboard brings the others.
+        void Ask(FrameworkElement element, Func<WireDiagram.Wire, bool> which)
+        {
+            if (!isMany) return;
+            element.MouseEnter += (_, _) => wires.Show(which);
+            element.MouseLeave += (_, _) => wires.Show(null);
+            element.GotKeyboardFocus += (_, _) => wires.Show(which);
+            element.LostKeyboardFocus += (_, _) => wires.Show(null);
+        }
         if (screens.Count == 0) Place(DrawNoScreen(), width / 2, 0, 420);
-        foreach (var computer in computers) Place(DrawComputer(computer), computer.Center, cardTop, CardWidth);
-        foreach (var connection in computers.SelectMany(computer => computer.Connections))
-            Place(DrawTag(connection), connection.X, cardTop - TagHeight / 2, connection.Computer.Connections.Count > 1 ? Math.Min(72, CardWidth / connection.Computer.Connections.Count - 2) : 84);
-        canvas.Height = cardTop + 138;
+        foreach (var screen in screens)
+        {
+            bool isAbove = above.Contains(screen);
+            var drawn = DrawScreen(screen, size, isAbove);
+            Ask(drawn, wire => wire.Screen == screen);
+            Place(drawn, screen.Center, isAbove ? 0 : belowTop, ScreenSpace - 2);
+            if (screens.Count > 1) LetDrag(drawn, canvas, point =>
+            {
+                bool toAbove = point.Y < (cardTop + cardBottom) / 2;
+                MoveScreen(screen, toAbove, (toAbove ? above : below).Count(other => other != screen && other.Center < point.X));
+            });
+        }
+        foreach (var computer in computers)
+        {
+            var card = DrawComputer(computer);
+            Ask(card, wire => wire.Computer == computer);
+            Place(card, computer.Center, cardTop, CardWidth);
+        }
+        foreach (var (side, edge) in new[] { (above, cardTop), (below, cardBottom) })
+            foreach (var computer in computers)
+            {
+                var tags = TagsOf(computer, side);
+                foreach (var connection in tags)
+                {
+                    var tag = DrawTag(connection);
+                    Ask(tag, wire => wire.Screen == connection.Screen && wire.Computer == computer);
+                    Place(tag, connection.X, edge - TagHeight / 2, tags.Count > 1 ? Math.Min(72, CardWidth / tags.Count - 2) : 84);
+                }
+            }
 
         var panel = new DockPanel();
-        var hint = new TextBlock { Text = screens.Count == 0 ? "这里显示几台电脑共用的屏幕，点一下就能切换。" : "点电脑，把它连着的屏幕都切给它；点连线或接口，只切那一块。右键可以编辑。", Foreground = Brush("#6F7888"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(1, 0, 0, 12) };
+        string text = screens.Count == 0 ? "这里显示几台电脑共用的屏幕，点一下就能切换。"
+            : "点电脑，把它连着的屏幕都切给它；点" + (isMany ? "接口，只切那一块。指着屏幕或电脑，能看到它的连线。" : "连线或接口，只切那一块。") + (isSingle ? "右键可以编辑。" : "屏幕可以拖动，右键可以编辑。");
+        var hint = new TextBlock { Text = text, Foreground = Brush("#6F7888"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(1, 0, 0, 12) };
         DockPanel.SetDock(hint, Dock.Top);
         panel.Children.Add(hint);
+        // In a small window the picture gets smaller. Only with very many screens it would be too small to read.
+        const int most = 6;
         panel.Children.Add(new Border
         {
-            Background = Brush(WireDiagram.Ground), CornerRadius = new CornerRadius(18), Padding = new Thickness(6, 20, 6, 20), VerticalAlignment = VerticalAlignment.Top,
-            Child = new ScrollViewer { Content = canvas, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
+            Background = Brush(WireDiagram.Ground), CornerRadius = new CornerRadius(18), Padding = new Thickness(6, 14, 6, 14), VerticalAlignment = VerticalAlignment.Top,
+            Child = screens.Count <= most ? new Viewbox { Child = canvas, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly }
+                : new ScrollViewer { Content = canvas, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
         });
         return panel;
+    }
+
+    // The picture is not made anew while the user drags a part of it.
+    private bool dragging;
+
+    private void LetDrag(FrameworkElement element, Canvas canvas, Action<Point> dropped)
+    {
+        Point? start = null;
+        element.MouseLeftButtonDown += (_, e) => { start = e.GetPosition(canvas); element.CaptureMouse(); };
+        element.MouseMove += (_, e) =>
+        {
+            if (start is not { } from) return;
+            var shift = e.GetPosition(canvas) - from;
+            if (!dragging && shift.Length < 8) return;
+            dragging = true;
+            Panel.SetZIndex(element, 1);
+            element.Opacity = 0.75;
+            element.RenderTransform = new TranslateTransform(shift.X, shift.Y);
+        };
+        element.MouseLeftButtonUp += (_, e) =>
+        {
+            bool wasDragged = dragging;
+            var point = e.GetPosition(canvas);
+            (start, dragging) = (null, false);
+            element.ReleaseMouseCapture();
+            if (wasDragged) dropped(point);
+        };
+        // Something else took the mouse, as a message of the system.
+        element.LostMouseCapture += (_, _) =>
+        {
+            if (start == null) return;
+            bool wasDragged = dragging;
+            (start, dragging) = (null, false);
+            if (wasDragged) Render();
+        };
     }
 
     // The screen a computer has built in is used by that computer alone, so it is none of these.
@@ -182,42 +308,46 @@ public partial class MainWindow
         var connect = new Button { Content = "连接 iPad…", HorizontalAlignment = HorizontalAlignment.Center, Padding = new Thickness(18, 8, 18, 8), Margin = new Thickness(0, 10, 0, 0), Background = Brush("#3F74CB"), Foreground = Brushes.White };
         connect.Click += (_, _) => ShowGuide(settings.PeerId, MachineName);
         text.Children.Add(connect);
-        var box = new Grid { Height = WireTop };
+        var box = new Grid { Height = 180 };
         box.Children.Add(new System.Windows.Shapes.Rectangle { RadiusX = 12, RadiusY = 12, Stroke = Brush("#A9B5C9"), StrokeThickness = 1.5, StrokeDashArray = [5, 4], Fill = Brush("#F3F6FB") });
         box.Children.Add(text);
         return box;
     }
 
-    private FrameworkElement DrawScreen(ScreenNode node)
+    /// <param name="scale">1 is as large as it gets.</param>
+    /// <param name="isAbove">Its name is above it, and its lower edge is where the wires begin; otherwise the other way round.</param>
+    private FrameworkElement DrawScreen(ScreenNode node, double scale, bool isAbove)
     {
         var active = node.Connections.FirstOrDefault(connection => connection.Active);
         string detail = node.Display is { } display
             ? Maker(display.Manufacturer) + (ControllersOf(display).FirstOrDefault() is { } controller ? $" · 由 {controller.Name} 切换" : " · 没有能切换它的电脑")
             : "平板" + (PanelOf(node.Tablet!) is { } size ? $" · {size.Width} × {size.Height}" : "");
-        var panel = new StackPanel { Background = Brushes.Transparent, Height = WireTop };
-        panel.Children.Add(Centered(node.Name, 16, FontWeights.SemiBold, "#242938"));
-        panel.Children.Add(Centered(detail, 11, FontWeights.Normal, "#6F7888", new Thickness(0, 2, 0, 8)));
+        double whole = Math.Round(150 * scale);
+        var panel = new StackPanel { Background = Brushes.Transparent, Height = TitleHeight + whole };
+        var title = new StackPanel { Height = TitleHeight };
+        title.Children.Add(Centered(node.Name, 15, FontWeights.SemiBold, "#242938", new Thickness(0, isAbove ? 0 : 5, 0, 0)));
+        title.Children.Add(Centered(detail, 11, FontWeights.Normal, "#6F7888", new Thickness(0, 1, 0, 0)));
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 8, 0) };
         if (active != null)
         {
-            text.Children.Add(new Viewbox { Width = 28, Height = 28, Child = DeviceIcon(active.Computer.Device.Type, true, "#FFFFFF"), Margin = new Thickness(0, 0, 0, 6) });
-            text.Children.Add(Centered(active.Computer.Device.Name, 14, FontWeights.SemiBold, "#FFFFFF"));
+            text.Children.Add(new Viewbox { Width = 28 * scale, Height = 28 * scale, Child = DeviceIcon(active.Computer.Device.Type, true, "#FFFFFF"), Margin = new Thickness(0, 0, 0, 5 * scale) });
+            text.Children.Add(Centered(active.Computer.Device.Name, scale < 1 ? 12 : 14, FontWeights.SemiBold, "#FFFFFF"));
         }
         else text.Children.Add(Centered(node.Tablet != null ? "没有画面" : node.Display!.Current is int current ? InputName(current) : "当前接口未知", 13, FontWeights.SemiBold, "#FFFFFF"));
-        if (node.Connections.FirstOrDefault(IsMoving) is { } next) text.Children.Add(Centered($"正在切到 {next.Computer.Device.Name}…", 11, FontWeights.Normal, "#FFFFFF", new Thickness(0, 5, 0, 0)));
+        if (node.Connections.FirstOrDefault(IsMoving) is { } next) text.Children.Add(Centered($"正在切到 {next.Computer.Device.Name}…", 11, FontWeights.Normal, "#FFFFFF", new Thickness(0, 5 * scale, 0, 0)));
         bool tablet = node.Tablet != null;
         bool upright = tablet && PanelOf(node.Tablet!) is { } held && held.Height > held.Width;
         var face = new Border { CornerRadius = new CornerRadius(5), Background = tablet && active == null ? Brush("#8A94A6") : Brush(node.Color), Child = text };
-        // All screens end on one line, where their wires begin.
-        var body = new StackPanel { Height = 158 };
-        double height = tablet ? upright ? 158 : 128 : 135;
-        body.Children.Add(new Border { Height = height, Width = tablet ? upright ? 120 : 168 : 226, Margin = new Thickness(0, 158 - height - (tablet ? 0 : 15), 0, 0), Padding = new Thickness(tablet ? 8 : 5), CornerRadius = new CornerRadius(tablet ? 13 : 9), Background = Brush("#3F4A5E"), HorizontalAlignment = HorizontalAlignment.Center, Child = face });
+        // All screens of a side end on one line, where their wires begin.
+        var body = new StackPanel { Height = whole };
+        double wide = Math.Round((tablet ? upright ? 112 : 168 : 226) * scale), high = Math.Round((tablet ? upright ? 150 : 128 : 135) * scale);
+        body.Children.Add(new Border { Height = high, Width = wide, Margin = new Thickness(0, isAbove ? whole - high - (tablet ? 0 : Math.Round(15 * scale)) : 0, 0, 0), Padding = new Thickness(tablet ? 8 * scale : 5 * scale), CornerRadius = new CornerRadius((tablet ? 13 : 9) * scale), Background = Brush("#3F4A5E"), HorizontalAlignment = HorizontalAlignment.Center, Child = face });
         if (!tablet)
         {
-            body.Children.Add(new Border { Width = 24, Height = 10, Background = Brush("#AEB9CC"), HorizontalAlignment = HorizontalAlignment.Center });
-            body.Children.Add(new Border { Width = 82, Height = 5, CornerRadius = new CornerRadius(2.5), Background = Brush("#9EABC1"), HorizontalAlignment = HorizontalAlignment.Center });
+            body.Children.Add(new Border { Width = 24 * scale, Height = Math.Round(15 * scale) - 4, Background = Brush("#AEB9CC"), HorizontalAlignment = HorizontalAlignment.Center });
+            body.Children.Add(new Border { Width = 82 * scale, Height = 4, CornerRadius = new CornerRadius(2), Background = Brush("#9EABC1"), HorizontalAlignment = HorizontalAlignment.Center });
         }
-        panel.Children.Add(body);
+        foreach (var part in isAbove ? new[] { title, body } : [body, title]) panel.Children.Add(part);
         if (node.Display is { } shown)
         {
             var add = new MenuItem { Header = "添加接口…" };
@@ -232,6 +362,10 @@ public partial class MainWindow
             panel.ContextMenu = new ContextMenu { Items = { end } };
             panel.ToolTip = "右键断开";
         }
+        // The same as dragging it there.
+        var move = new MenuItem { Header = isAbove ? "移到下面" : "移到上面" };
+        move.Click += (_, _) => MoveScreen(node, !isAbove, int.MaxValue);
+        (panel.ContextMenu ??= new ContextMenu()).Items.Add(move);
         return panel;
     }
 
@@ -250,7 +384,7 @@ public partial class MainWindow
         bool needsGuide = canGuide && others.Count == 0 && (computer.Connections.Count == 0 || computer.Connections.Any(connection => connection.SetUp != null));
         var card = new Button
         {
-            Content = content, Padding = new Thickness(7, 20, 7, 10), HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Content = content, Height = CardHeight, Padding = new Thickness(7, 14, 7, 14), HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Background = Brush(shown ? "#FFFFFF" : "#F3F6FB"), BorderBrush = Brush(shown ? "#8795AE" : "#D5DDEA"), BorderThickness = new Thickness(shown ? 2 : 1),
             ToolTip = needsGuide ? $"把 iPad 接到 {device.Name}" : others.Count > 0 ? $"把 {string.Join("、", others.Select(connection => connection.Screen.Name))} 切给 {device.Name}" : computer.Connections.Count > 0 ? $"{device.Name} 没有可以切换的屏幕" : $"{device.Name} 没有接共用的屏幕",
         };
@@ -287,6 +421,17 @@ public partial class MainWindow
             Height = TagHeight, Padding = new Thickness(4, 0, 4, 0), Background = connection.Active ? Brush(connection.Screen.Color) : connection.SetUp != null ? Brush(WireDiagram.Ground) : Brushes.White, BorderBrush = Brush(muted), BorderThickness = new Thickness(connection.Active ? 0 : 1),
             ToolTip = Explain(connection),
         };
+        if (connection.SetUp != null)
+        {
+            // The same dashes as its wire has.
+            var frame = new Grid { Height = TagHeight };
+            frame.Children.Add(new System.Windows.Shapes.Rectangle { RadiusX = 10, RadiusY = 10, Stroke = Brush(muted), StrokeThickness = 1.2, StrokeDashArray = [3.5, 3] });
+            var label = (TextBlock)tag.Content;
+            tag.Content = null;
+            (label.HorizontalAlignment, label.VerticalAlignment) = (HorizontalAlignment.Center, VerticalAlignment.Center);
+            frame.Children.Add(label);
+            (tag.Content, tag.Padding, tag.BorderThickness, tag.HorizontalContentAlignment) = (frame, default, default, HorizontalAlignment.Stretch);
+        }
         System.Windows.Automation.AutomationProperties.SetName(tag, $"{connection.Screen.Name}，{name}，{connection.Label}");
         tag.Click += async (_, _) => await UseConnectionAsync(connection);
         if (connection is { Entry: { } entry, Screen.Display: { } display })

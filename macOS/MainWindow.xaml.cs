@@ -79,6 +79,7 @@ public partial class MainWindow : Window
 
     private void Render()
     {
+        if (dragging) return; // it is drawn when the user lets go
         RenderPeers();
         PageHost.Content = CreateSpace();
     }
@@ -309,6 +310,8 @@ internal sealed class Settings
     public int[]? ScreenPlace { get; set; }
     /// <summary>It is a part of the desktop now, and has to be taken out when this program did not do it.</summary>
     public bool ScreenAttached { get; set; }
+    /// <summary>Where the user has put the screens in the picture; null for the usual places.</summary>
+    public ScreenArrangement? Arrangement { get; set; }
     public string PeerId { get; set; } = Guid.NewGuid().ToString();
     public bool FindPeers { get; set; } = true;
     /// <summary>Signs the updates this computer hands over.</summary>
@@ -355,4 +358,11 @@ internal static class M1Ddc
         if (process.ExitCode != 0) throw new InvalidOperationException($"m1ddc 失败：{(string.IsNullOrWhiteSpace(error) ? output.Trim() : error.Trim())}");
         return output;
     }
+}
+
+/// <summary>The screens of each side from left to right, by what identifies them.</summary>
+internal sealed class ScreenArrangement
+{
+    public List<string> Above { get; set; } = [];
+    public List<string> Below { get; set; } = [];
 }

@@ -2,7 +2,7 @@
 
 Switches a monitor that several computers share to another input (HDMI, DisplayPort, …), without touching the monitor's buttons. It runs on Windows and macOS. A computer can also use an iPad as one more screen, and the computers hand it to each other like a monitor. The window is in Chinese.
 
-One picture has all screens and all computers. The wires of each screen have its color, and the one in use is thick. Click a wire, or the label at its end, to switch that screen only; click a computer to give it every screen it is connected to. Right click a label to edit or remove it, and a display to add an input. Computers in the same local network that run MonitorSwitch find each other and fill in their names and systems by themselves.
+One picture has all screens and all computers. The wires of each screen have its color, and the one in use is thick. The computers are in the middle, the displays above and the iPads below; drag a screen to put it elsewhere. With three screens or more only the wires in use are drawn, and pointing at a screen or a computer shows the others. Click a wire, or the label at its end, to switch that screen only; click a computer to give it every screen it is connected to. Right click a label to edit or remove it, and a display to add an input. Computers in the same local network that run MonitorSwitch find each other and fill in their names and systems by themselves.
 
 ## Install
 
