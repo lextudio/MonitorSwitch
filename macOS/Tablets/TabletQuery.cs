@@ -37,7 +37,7 @@ internal sealed class TabletQuery : ITabletFinder
     public TabletQuery(Action changed)
     {
         this.changed = changed;
-        if (TestTablet.Listed.Count == 0) _ = Task.Run(RunAsync); // a test wants no other
+        if (!TestTablet.IsSet) _ = Task.Run(RunAsync); // a test wants no other
     }
 
     public IReadOnlyList<Tablet> Tablets => tablets;

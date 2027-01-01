@@ -49,7 +49,7 @@ public partial class MainWindow
 
     private string DisplayStatus()
     {
-        if (displays.Count == 0) return DisplayService.Problem ?? "没有找到显示器。请检查连接和 DDC/CI 设置。";
+        if (displays.Count == 0) return DisplayService.Problem ?? "没有找到能切换的外接显示器。接上并打开它的 DDC/CI 后，会自己出现在这里。";
         var usual = displays.Where(display => display.Inputs == null).Select(display => display.Name).ToList();
         return usual.Count == 0 ? "接口由显示器报告，可右键填写各接口所连的设备。" : $"{string.Join("、", usual)} 的端口为常见输入代码，请按显示器的实际接口编辑。";
     }

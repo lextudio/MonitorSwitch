@@ -59,7 +59,7 @@ internal sealed unsafe class TabletFinder : ITabletFinder
     {
         try
         {
-            if (TestTablet.Listed.Count > 0) return; // a test wants no other
+            if (TestTablet.IsSet) return; // a test wants no other
             if (DNSServiceBrowse(out IntPtr browser, 0, 0, Service, IntPtr.Zero, &Found, GCHandle.ToIntPtr(self)) != 0) return;
             try
             {

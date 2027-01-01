@@ -126,6 +126,7 @@ public partial class MainWindow
         Status.Text = problem;
         moving.RemoveWhere(key => key.StartsWith(tablet.Id + "|")); // not while the message waits
         Render();
+        if (guide != null) return; // it shows the line at the bottom itself
         MessageBox.Show(this, problem, $"{tablet.Name} 没有切到 {name}", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 

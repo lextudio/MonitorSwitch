@@ -7,7 +7,7 @@ namespace MonitorSwitch.Mac;
 // One picture of everything: the screens above, the computers below, and a wire for each connection in the color of its screen.
 public partial class MainWindow
 {
-    private const double CardWidth = 150, CardSpace = 176, ScreenSpace = 270, TagHeight = 24, WireTop = 201, LaneHeight = 17;
+    private const double CardWidth = 150, CardSpace = 168, ScreenSpace = 230, TagHeight = 24, WireTop = 201, LaneHeight = 17;
     private static readonly string[] ScreenColors = ["#3F74CB", "#D9772B", "#2F9468", "#8A5FC4", "#C04A6B"];
 
     /// <summary>A screen of the picture. <see cref="Display"/> or <see cref="Tablet"/> is what it stands for.</summary>
@@ -104,8 +104,11 @@ public partial class MainWindow
             if (session is { HolderName.Length: > 0, HolderId: { } holder } && online.All(peer => peer.Id != holder))
                 Connect(screen, Computer(holder, new Device(session.HolderName, "macOS", DeviceArt.FormOf(session.HolderName), false, false)), "扩展屏幕", true, null);
         }
-        // The computers stand near their screens, so fewer wires cross.
-        var ordered = computers.Values.Select((computer, place) => (computer, place)).OrderBy(item => item.computer.Connections.Average(connection => screens.IndexOf(connection.Screen))).ThenBy(item => item.place).Select(item => item.computer).ToList();
+        // This computer and the paired ones are in the picture also without a screen, as one with its own panel only.
+        Own();
+        foreach (var peer in online.Where(IsPaired)) Other(peer);
+        // The computers stand near their screens, so fewer wires cross. Those without one stand at the end.
+        var ordered = computers.Values.Select((computer, place) => (computer, place)).OrderBy(item => item.computer.Connections.Select(connection => (double)screens.IndexOf(connection.Screen)).DefaultIfEmpty(screens.Count).Average()).ThenBy(item => item.place).Select(item => item.computer).ToList();
         return (screens, ordered);
     }
 
@@ -133,14 +136,15 @@ public partial class MainWindow
         var wires = new WireDiagram(width, cardTop - TagHeight / 2, screens.Select((screen, lane) => new WireDiagram.Group(screen.Color, screen.Center, WireTop + 24 + lane * LaneHeight, screen.Connections.Select(connection => new WireDiagram.Wire(connection.X, connection.Active, IsMoving(connection), Explain(connection), async () => await UseConnectionAsync(connection))).ToList())).ToList(), WireTop);
         wires.SharedClick += () => Status.Text = "这一段是几台电脑共用的。请点靠近电脑的那一段，或者电脑上面的接口。";
         canvas.Children.Add(wires);
-        foreach (var screen in screens) Place(DrawScreen(screen), screen.Center, 0, ScreenSpace - 16);
+        foreach (var screen in screens) Place(DrawScreen(screen), screen.Center, 0, ScreenSpace - 2);
+        if (screens.Count == 0) Place(DrawNoScreen(), width / 2, 0, 420);
         foreach (var computer in computers) Place(DrawComputer(computer), computer.Center, cardTop, CardWidth);
         foreach (var connection in computers.SelectMany(computer => computer.Connections))
             Place(DrawTag(connection), connection.X, cardTop - TagHeight / 2, connection.Computer.Connections.Count > 1 ? Math.Min(72, CardWidth / connection.Computer.Connections.Count - 2) : 84);
         canvas.Height = cardTop + 138;
 
         var panel = new DockPanel();
-        var hint = new TextBlock { Text = "点电脑，把它连着的屏幕都切给它；点连线或接口，只切那一块。右键可以编辑。", Foreground = Brush("#6F7888"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(1, 0, 0, 12) };
+        var hint = new TextBlock { Text = screens.Count == 0 ? "这里显示几台电脑共用的屏幕，点一下就能切换。" : "点电脑，把它连着的屏幕都切给它；点连线或接口，只切那一块。右键可以编辑。", Foreground = Brush("#6F7888"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(1, 0, 0, 12) };
         DockPanel.SetDock(hint, Dock.Top);
         panel.Children.Add(hint);
         panel.Children.Add(new Border
@@ -149,6 +153,26 @@ public partial class MainWindow
             Child = new ScrollViewer { Content = canvas, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
         });
         return panel;
+    }
+
+    // The screen a computer has built in is used by that computer alone, so it is none of these.
+    private FrameworkElement DrawNoScreen()
+    {
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(22, 0, 22, 0) };
+        text.Children.Add(Centered("还没有共用的屏幕", 16, FontWeights.SemiBold, "#4A5568", new Thickness(0, 0, 0, 10)));
+        foreach (string way in new[] { "把一台外接显示器同时接到两台电脑（要支持 DDC/CI）", "或者在 iPad 上打开 OpenDisplay，当作扩展屏幕" })
+        {
+            var line = Centered(way, 12, FontWeights.Normal, "#6F7888", new Thickness(0, 0, 0, 5));
+            line.TextWrapping = TextWrapping.Wrap;
+            text.Children.Add(line);
+        }
+        var connect = new Button { Content = "连接 iPad…", HorizontalAlignment = HorizontalAlignment.Center, Padding = new Thickness(18, 8, 18, 8), Margin = new Thickness(0, 10, 0, 0), Background = Brush("#3F74CB"), Foreground = Brushes.White };
+        connect.Click += (_, _) => ShowGuide(settings.PeerId, MachineName);
+        text.Children.Add(connect);
+        var box = new Grid { Height = WireTop };
+        box.Children.Add(new System.Windows.Shapes.Rectangle { RadiusX = 12, RadiusY = 12, Stroke = Brush("#A9B5C9"), StrokeThickness = 1.5, StrokeDashArray = [5, 4], Fill = Brush("#F3F6FB") });
+        box.Children.Add(text);
+        return box;
     }
 
     private FrameworkElement DrawScreen(ScreenNode node)
@@ -205,16 +229,27 @@ public partial class MainWindow
         var content = new StackPanel();
         content.Children.Add(DeviceArt.Draw(device.Form, DeviceIcon(device.Type, shown), device.Type != "未知"));
         content.Children.Add(Centered(device.Name, 13, FontWeights.SemiBold, "#3F4C63", new Thickness(0, 7, 0, 1)));
-        content.Children.Add(Centered(device.Mine ? "这台电脑" : device.Online ? "● 在线" : " ", 11, FontWeights.Normal, device.Online ? "#3E8F60" : "#6F7F98"));
+        content.Children.Add(Centered(device.Mine ? computer.Connections.Count > 0 ? "这台电脑" : "这台电脑 · 连接 iPad…" : device.Online ? "● 在线" : " ", 11, FontWeights.Normal, device.Online ? "#3E8F60" : "#6F7F98"));
         var others = computer.Connections.Where(connection => !connection.Active && connection.Switch != null).DistinctBy(connection => connection.Screen).ToList();
+        // The guide is for this computer and the paired ones, which have their id as the key.
+        bool canGuide = device.Mine || PairedOnline().Any(peer => peer.Id == computer.Key);
+        bool hasTablet = computer.Connections.Any(connection => connection.Screen.Tablet != null);
+        // Without what Windows or macOS needs for it, switching would only fail.
+        bool needsGuide = canGuide && (computer.Connections.Count == 0 || device.Mine && others.Count > 0 && others.All(connection => connection.Screen.Tablet != null) && !ScreenAllowed());
         var card = new Button
         {
             Content = content, Padding = new Thickness(7, 20, 7, 10), HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Background = Brush(shown ? "#FFFFFF" : "#F3F6FB"), BorderBrush = Brush(shown ? "#8795AE" : "#D5DDEA"), BorderThickness = new Thickness(shown ? 2 : 1),
-            ToolTip = others.Count > 0 ? $"把 {string.Join("、", others.Select(connection => connection.Screen.Name))} 切给 {device.Name}" : $"{device.Name} 没有可以切换的屏幕",
+            ToolTip = needsGuide ? $"把 iPad 接到 {device.Name}" : others.Count > 0 ? $"把 {string.Join("、", others.Select(connection => connection.Screen.Name))} 切给 {device.Name}" : computer.Connections.Count > 0 ? $"{device.Name} 没有可以切换的屏幕" : $"{device.Name} 没有接共用的屏幕",
         };
         System.Windows.Automation.AutomationProperties.SetName(card, device.Name);
-        card.Click += async (_, _) => await SwitchAsync(others);
+        card.Click += async (_, _) => { if (needsGuide) ShowGuide(computer.Key, device.Name); else await SwitchAsync(others); };
+        if (canGuide && !hasTablet)
+        {
+            var connect = new MenuItem { Header = "连接 iPad…" };
+            connect.Click += (_, _) => ShowGuide(computer.Key, device.Name);
+            card.ContextMenu = new ContextMenu { Items = { connect } };
+        }
         return card;
     }
 

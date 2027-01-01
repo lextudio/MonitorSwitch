@@ -80,7 +80,7 @@ public partial class MainWindow : Window
     private void Render()
     {
         RenderPeers();
-        PageHost.Content = displays.Count + AllTablets().Count > 0 ? CreateSpace() : new TextBlock { Text = "连接一台显示器开始使用", Foreground = Brush("#8B93A2"), FontSize = 18, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+        PageHost.Content = CreateSpace();
     }
 
     private async Task ReleaseSignalAsync(DisplayInfo display)
