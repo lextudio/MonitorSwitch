@@ -96,7 +96,7 @@ internal sealed class WireDiagram : FrameworkElement
         if (under is { Active: false } && groups.First(group => group.Wires.Contains(under)) is { } pointed)
             drawing.DrawGeometry(null, new Pen(DeviceArt.Brush(pointed.Color), 3.5) { LineJoin = PenLineJoin.Round }, Path(Start(pointed), pointed.Lane, under.End));
     }
-    private Geometry Path(double start, double lane, double end)
+    private StreamGeometry Path(double start, double lane, double end)
     {
         double side = Math.Sign(end - start), radius = Math.Min(9, Math.Abs(end - start) / 2);
         var path = new StreamGeometry();
@@ -112,7 +112,8 @@ internal sealed class WireDiagram : FrameworkElement
             }
             line.LineTo(new Point(end, bottom), true, true);
         }
-        return DeviceArt.Straight(path);
+        path.Freeze();
+        return path;
     }
 }
 
@@ -120,17 +121,6 @@ internal sealed class WireDiagram : FrameworkElement
 internal static class DeviceArt
 {
     public const string Laptop = "laptop", Mini = "mini", Tower = "tower", AllInOne = "all-in-one";
-
-    /// <summary>
-    /// The same shape from short straight lines. OpenAvalon 12.0.0-preview.210 draws curves wrong when it draws the window again after
-    /// a change elsewhere in it, such as the line at the bottom.
-    /// </summary>
-    public static Geometry Straight(Geometry shape)
-    {
-        var lines = shape.GetFlattenedPathGeometry(0.02, ToleranceType.Absolute);
-        lines.Freeze();
-        return lines;
-    }
 
     public static Brush Brush(string color)
     {
@@ -160,7 +150,7 @@ internal static class DeviceArt
     {
         var canvas = new Canvas { Width = 84, Height = 62, HorizontalAlignment = HorizontalAlignment.Center };
         void Add(string data, string fill, string? stroke = null)
-            => canvas.Children.Add(new Path { Data = Straight(Geometry.Parse(data)), Fill = Brush(fill), Stroke = stroke == null ? null : Brush(stroke), StrokeThickness = stroke == null ? 0 : 1 });
+            => canvas.Children.Add(new Path { Data = Geometry.Parse(data), Fill = Brush(fill), Stroke = stroke == null ? null : Brush(stroke), StrokeThickness = stroke == null ? 0 : 1 });
         void Box(double x, double y, double width, double height, double radius, string fill, string? stroke = null)
         {
             var box = new Rectangle { Width = width, Height = height, RadiusX = radius, RadiusY = radius, Fill = Brush(fill), Stroke = stroke == null ? null : Brush(stroke), StrokeThickness = stroke == null ? 0 : 1 };

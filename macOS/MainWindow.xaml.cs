@@ -98,7 +98,7 @@ public partial class MainWindow : Window
         Brush color = Brush(tint ?? (active ? "#3F74CB" : "#66738A"));
         void Shape(string data, Brush fill)
         {
-            canvas.Children.Add(new System.Windows.Shapes.Path { Data = DeviceArt.Straight(Geometry.Parse(data)), Fill = fill });
+            canvas.Children.Add(new System.Windows.Shapes.Path { Data = Geometry.Parse(data), Fill = fill });
         }
 
         switch (type)
