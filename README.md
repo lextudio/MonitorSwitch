@@ -14,7 +14,7 @@ It draws each display with its inputs and the computers on them. Click a compute
 
 DDC/CI has to be supported by the monitor and turned on in its own menu.
 
-Version 1.2.0 was tested on Windows only. The macOS side of it has not been run yet.
+Version 1.2.1 was tested on Windows. On macOS, 1.2.0 was run on a MacBook Pro without a monitor: finding the other computers and pairing work, switching a monitor from a Mac has not been tested yet.
 
 ## Good to know
 
@@ -74,7 +74,7 @@ The project in the root folder is an older tool with a tray menu only, for a mon
 - 点击图里的电脑切换画面，右键编辑或删除。显示器要支持并打开 DDC/CI。
 - 同一局域网里运行 MonitorSwitch 的电脑会互相发现，自动填好机器名和系统。可以用“局域网发现”关掉。
 - 在一台上输入另一台的配对码，两台就互相配对；A 和 B、B 和 C 配对后，A 和 C 也自动配对。一台更新了，其他的直接从它那里取新版，自动更新并重启。只和你信任的电脑配对。
-- 1.2.0 只在 Windows 上测试过，Mac 上还没有运行过。
+- 1.2.1 在 Windows 上测试过。Mac 上运行过 1.2.0，能发现其他电脑并配对；从 Mac 切换显示器还没有测试过。
 
 ## License
 

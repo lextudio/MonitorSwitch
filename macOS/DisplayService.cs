@@ -13,6 +13,9 @@ internal static class DisplayService
     /// <summary>What kind of computer this is, one of the forms of <see cref="DeviceArt"/>; empty until the displays were listed, or when nothing tells it.</summary>
     public static string ThisForm { get; private set; } = OperatingSystem.IsWindows() ? WindowsDisplay.FormOfThisComputer() : "";
 
+    /// <summary>Why the last list of a Mac is empty, as far as known.</summary>
+    public static string? Problem { get; private set; }
+
     // Talking DDC/CI takes up to some seconds, so it never runs on the UI thread.
     public static Task<List<DisplayInfo>> ListAsync() => OperatingSystem.IsWindows() ? Task.Run(ListWindows) : ListMacAsync();
 
@@ -72,8 +75,9 @@ internal static class DisplayService
     {
         if (ThisForm.Length == 0) ThisForm = DeviceArt.FormOf(await MacModelAsync());
         List<DisplayInfo> found;
+        Problem = null;
         try { found = DisplayInfo.Parse(await M1Ddc.RunAsync("display", "list", "detailed")); }
-        catch (Exception) { return new List<DisplayInfo>(); }
+        catch (Exception e) { Problem = e.Message; return new List<DisplayInfo>(); }
         foreach (var display in found)
         {
             try

@@ -54,7 +54,7 @@ public partial class MainWindow : Window
             selectedDisplay = displays.FirstOrDefault(d => d.Selector == previous) ?? displays.FirstOrDefault();
             Render();
             peers?.Update();
-            Status.Text = displays.Count == 0 ? "没有找到显示器。请检查连接和 DDC/CI 设置。" : selectedDisplay!.Inputs != null ? "接口由显示器报告，可右键填写各接口所连的设备。" : "端口为常见输入代码，请按显示器的实际接口编辑。";
+            Status.Text = displays.Count == 0 ? DisplayService.Problem ?? "没有找到显示器。请检查连接和 DDC/CI 设置。" : selectedDisplay!.Inputs != null ? "接口由显示器报告，可右键填写各接口所连的设备。" : "端口为常见输入代码，请按显示器的实际接口编辑。";
         }
         catch (Exception ex) { Status.Text = ex.Message; }
         finally { busy = false; RefreshButton.IsEnabled = true; }
@@ -193,6 +193,7 @@ internal sealed class DisplayInfo
     public static List<DisplayInfo> Parse(string output)
     {
         var displays = new List<DisplayInfo>(); DisplayInfo? current = null;
+        var internalPort = new HashSet<DisplayInfo>();
         foreach (string line in output.Split('\n'))
         {
             var header = Regex.Match(line, @"^\[(\d+)\]\s+(.+?)\s+\(([0-9A-Fa-f-]{36})\)\s*$");
@@ -200,6 +201,7 @@ internal sealed class DisplayInfo
             if (current == null) continue;
             var detail = Regex.Match(line, @"^\s*-\s*([^:]+):\s*(.*)$");
             if (!detail.Success) continue;
+            if (detail.Groups[2].Value.Contains("/disp0@")) internalPort.Add(current);
             if (detail.Groups[1].Value.Trim() == "Manufacturer") current.Manufacturer = detail.Groups[2].Value.Trim();
             if (detail.Groups[1].Value.Trim() == "AN Serial" && detail.Groups[2].Value.Trim() is var serial && serial != "(null)") current.Serial = serial;
             if (detail.Groups[1].Value.Trim() == "EDID UUID")
@@ -210,6 +212,9 @@ internal sealed class DisplayInfo
                 if (parts.Length == 5 && parts[0].Length == 8) current.PeerKey = (parts[0][..4] + "-" + parts[3]).ToUpperInvariant();
             }
         }
+        // The built-in screen of a MacBook has no EDID and no input to switch. The port alone does not tell: a Mac without a
+        // screen of its own can have a monitor there.
+        displays.RemoveAll(display => display.Edid == "(null)" && internalPort.Contains(display));
         return displays;
     }
 }
