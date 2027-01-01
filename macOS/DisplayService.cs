@@ -71,6 +71,7 @@ internal static class DisplayService
         var cable = display.Inputs.Intersect(WindowsDisplay.InputsOfCable(monitor.Id)).ToList();
         display.OwnInput = cable.Count == 0 || cable.Contains(display.Read.Value) ? display.Read : cable.Count == 1 ? cable[0] : null;
         display.OwnInputSure = cable.Count == 1 && cable[0] == display.Read;
+        display.OwnInputRead = cable.Count != 1;
         return display;
     }).ToList();
 
@@ -101,10 +102,14 @@ internal static class DisplayService
         Problem = null;
         try { found = DisplayInfo.Parse(await M1Ddc.RunAsync("display", "list", "detailed")); }
         catch (Exception e) { Problem = e.Message; return new List<DisplayInfo>(); }
+        var identifications = MacEdid.Connected();
         foreach (var display in found)
         {
-            display.Read = display.OwnInput = await ReadInputAsync(display);
+            display.Read = await ReadInputAsync(display);
             display.CanControl = display.Read != null;
+            // Many displays say 1.0.0.0 at every HDMI input, so only the second one is sure.
+            int? hdmi = MacEdid.HdmiInput(identifications, display.Edid);
+            (display.OwnInput, display.OwnInputRead, display.OwnInputSure) = (hdmi ?? display.Read, hdmi == null, hdmi == 18);
         }
         return found;
     }

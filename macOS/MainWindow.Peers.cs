@@ -93,6 +93,8 @@ public partial class MainWindow
     {
         foreach (var display in found)
         {
+            // A display that answers this computer also while it shows another one tells nothing about the input of this computer.
+            if (display.OwnInputRead && settings.ControlsAway.Contains(display.Selector) && settings.OwnInputs.TryGetValue(display.Selector, out int kept)) display.OwnInput = kept;
             bool taken = !display.OwnInputSure && settings.ForDisplay(display).Any(entry => entry.Code == display.OwnInput && entry.PeerSure);
             if (display.OwnInput is int own && !taken) settings.OwnInputs[display.Selector] = own;
             else display.OwnInput = settings.OwnInputs.TryGetValue(display.Selector, out int known) && known != display.OwnInput ? known : null;
