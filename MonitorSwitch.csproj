@@ -13,4 +13,10 @@
   <ItemGroup>
     <EmbeddedResource Include="MonitorSwitch.ico" LogicalName="MonitorSwitch.ico" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Remove="macOS/**/*.cs" />
+    <Page Remove="macOS/**/*.xaml" />
+    <ApplicationDefinition Remove="macOS/**/*.xaml" />
+    <None Remove="macOS/**" />
+  </ItemGroup>
 </Project>
