@@ -98,7 +98,7 @@ public partial class MainWindow : Window
         Brush color = Brush(tint ?? (active ? "#3F74CB" : "#66738A"));
         void Shape(string data, Brush fill)
         {
-            canvas.Children.Add(new System.Windows.Shapes.Path { Data = Geometry.Parse(data), Fill = fill });
+            canvas.Children.Add(new System.Windows.Shapes.Path { Data = DeviceArt.Straight(Geometry.Parse(data)), Fill = fill });
         }
 
         switch (type)
@@ -281,6 +281,8 @@ internal sealed class Settings
     public HashSet<string> ControlsAway { get; set; } = new();
     /// <summary>The tablet this computer uses as a screen, to go on with it after a restart.</summary>
     public string? TabletInUse { get; set; }
+    /// <summary>macOS has shown its question about recording the screen, and will not show it again.</summary>
+    public bool ScreenAsked { get; set; }
     public string PeerId { get; set; } = Guid.NewGuid().ToString();
     public bool FindPeers { get; set; } = true;
     /// <summary>Signs the updates this computer hands over.</summary>

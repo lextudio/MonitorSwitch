@@ -15,9 +15,9 @@ internal sealed record PeerControl(string Key, string Serial, string Name, strin
 internal sealed record PeerTablet(string Id, string Name, bool Shows, int Width, int Height);
 
 /// <summary>What a computer tells the others in its network.</summary>
-internal sealed record PeerMessage(string App, int Version, string Id, string Name, string System, string Form, string AppVersion, string PublicKey, int UpdatePort, bool Reply, List<PeerDisplay> Displays, List<PeerControl>? Controls = null, List<PeerTablet>? Tablets = null);
+internal sealed record PeerMessage(string App, int Version, string Id, string Name, string System, string Form, string AppVersion, string PublicKey, int UpdatePort, bool Reply, List<PeerDisplay> Displays, List<PeerControl>? Controls = null, List<PeerTablet>? Tablets = null, List<string>? Missing = null);
 
-internal sealed record Peer(string Id, string Name, string System, string Form, Version AppVersion, string PublicKey, IPAddress Address, int UpdatePort, List<PeerDisplay> Displays, List<PeerControl> Controls, List<PeerTablet> Tablets, bool Online);
+internal sealed record Peer(string Id, string Name, string System, string Form, Version AppVersion, string PublicKey, IPAddress Address, int UpdatePort, List<PeerDisplay> Displays, List<PeerControl> Controls, List<PeerTablet> Tablets, List<string> Missing, bool Online);
 
 /// <summary>
 /// Finds the other computers that run MonitorSwitch in the local network, by UDP multicast. Nothing proves who sent a message, so
@@ -70,7 +70,7 @@ internal sealed class LanPeers : IDisposable
         get
         {
             lock (peers)
-                return peers.Values.Select(peer => new Peer(peer.Message.Id, peer.Message.Name, peer.Message.System, peer.Message.Form, Version.Parse(peer.Message.AppVersion), peer.Message.PublicKey, peer.Address, peer.Message.UpdatePort, peer.Message.Displays, peer.Message.Controls!, peer.Message.Tablets!, DateTime.UtcNow - peer.Seen < Lifetime))
+                return peers.Values.Select(peer => new Peer(peer.Message.Id, peer.Message.Name, peer.Message.System, peer.Message.Form, Version.Parse(peer.Message.AppVersion), peer.Message.PublicKey, peer.Address, peer.Message.UpdatePort, peer.Message.Displays, peer.Message.Controls!, peer.Message.Tablets!, peer.Message.Missing!, DateTime.UtcNow - peer.Seen < Lifetime))
                     .OrderBy(peer => peer.Name, StringComparer.OrdinalIgnoreCase).ToList();
         }
     }
@@ -141,7 +141,7 @@ internal sealed class LanPeers : IDisposable
     }
 
     private static bool Same(PeerMessage a, PeerMessage b) => a.Name == b.Name && a.System == b.System && a.Form == b.Form && a.AppVersion == b.AppVersion && a.PublicKey == b.PublicKey && a.UpdatePort == b.UpdatePort && a.Displays.SequenceEqual(b.Displays)
-        && JsonSerializer.Serialize(a.Controls) == JsonSerializer.Serialize(b.Controls) && a.Tablets!.SequenceEqual(b.Tablets!);
+        && JsonSerializer.Serialize(a.Controls) == JsonSerializer.Serialize(b.Controls) && a.Tablets!.SequenceEqual(b.Tablets!) && a.Missing!.SequenceEqual(b.Missing!);
 
     // Anybody in the network can send here, so nothing is taken as it comes.
     private static PeerMessage? Read(ReadOnlySpan<byte> data)
@@ -167,6 +167,8 @@ internal sealed class LanPeers : IDisposable
             // Versions before 1.4 do not say it.
             Tablets = (message.Tablets ?? []).Where(tablet => tablet is { Id.Length: > 0, Width: >= 0 and <= 8192, Height: >= 0 and <= 8192 }).Take(MaxDisplays)
                 .Select(tablet => tablet with { Id = Text(tablet.Id, 80), Name = Text(tablet.Name, 40) }).ToList(),
+            // Versions before 1.4.4 do not say it.
+            Missing = (message.Missing ?? []).Where(permission => permission is Permission.Screen or Permission.Network).Distinct().ToList(),
         };
     }
 

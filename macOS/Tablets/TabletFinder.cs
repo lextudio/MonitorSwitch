@@ -26,7 +26,7 @@ internal sealed unsafe class TabletFinder : IDisposable
     private readonly Action changed;
     private readonly GCHandle self;
     private readonly Thread thread;
-    private volatile bool stopped;
+    private volatile bool stopped, refused;
     // Only the thread below uses these two: the system calls back on it.
     private readonly Dictionary<string, (HashSet<uint> Networks, string Domain)> names = new();
     private readonly Dictionary<string, Tablet> known = new();
@@ -44,6 +44,8 @@ internal sealed unsafe class TabletFinder : IDisposable
     }
 
     public IReadOnlyList<Tablet> Tablets => tablets;
+    /// <summary>macOS does not let this program into the local network.</summary>
+    public bool IsRefused => refused;
 
     private void Run()
     {
@@ -93,7 +95,10 @@ internal sealed unsafe class TabletFinder : IDisposable
     [UnmanagedCallersOnly]
     private static void Found(IntPtr service, uint flags, uint network, int error, byte* name, byte* type, byte* domain, IntPtr context)
     {
-        if (error != 0 || GCHandle.FromIntPtr(context).Target is not TabletFinder finder) return;
+        const int policyDenied = -65570;
+        if (GCHandle.FromIntPtr(context).Target is not TabletFinder finder) return;
+        finder.refused = error == policyDenied;
+        if (error != 0) return;
         string key = Marshal.PtrToStringUTF8((IntPtr)name) ?? "";
         if ((flags & Added) != 0)
         {

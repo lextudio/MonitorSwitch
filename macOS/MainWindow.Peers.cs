@@ -75,7 +75,7 @@ public partial class MainWindow
         displays.Where(display => display.PeerKey.Length > 0 && display.OwnInput.HasValue)
             .Select(display => new PeerDisplay(display.PeerKey, display.SerialHash, display.OwnInput!.Value, display.OwnInputSure, display.InputEvidence)).ToList(),
         displays.Where(display => display.PeerKey.Length > 0).Select(OwnControl).OfType<PeerControl>().ToList(),
-        tablets.Select(tablet => new PeerTablet(tablet.Id, tablet.Name, SessionOf(tablet)?.State == TabletState.Showing, SessionOf(tablet)?.Panel?.Width ?? 0, SessionOf(tablet)?.Panel?.Height ?? 0)).ToList());
+        tablets.Select(tablet => new PeerTablet(tablet.Id, tablet.Name, SessionOf(tablet)?.State == TabletState.Showing, SessionOf(tablet)?.Panel?.Width ?? 0, SessionOf(tablet)?.Panel?.Height ?? 0)).ToList(), missing);
 
     private void PeersChanged()
     {
@@ -275,6 +275,7 @@ public partial class MainWindow
     }
     private void RenderPeers()
     {
+        RenderPermissions();
         PeersButton.Content = peers != null ? "局域网发现：开" : "局域网发现：关";
         PeerList.Children.Clear();
         var online = peers?.Peers.Where(peer => peer.Online).ToList() ?? new List<Peer>();
@@ -291,6 +292,9 @@ public partial class MainWindow
                 ToolTip = (shares ? "和这台电脑共用显示器。" : "没有和这台电脑共用的显示器。") + "点击管理配对" };
             button.Click += (_, _) => Pair(peer);
             PeerList.Children.Add(button);
+            if (IsPaired(peer))
+                foreach (string permission in peer.Missing)
+                    PeerList.Children.Add(PermissionButton(permission, $"{peer.Name} 会在它自己的屏幕上申请，要在那边允许。", async () => await AskPermissionOfAsync(peer, permission)));
         }
         var newest = online.Where(peer => peer.AppVersion > PeerUpdate.ThisVersion && !IsPaired(peer)).MaxBy(peer => peer.AppVersion);
         UpdateButton.Visibility = newest == null ? Visibility.Collapsed : Visibility.Visible;

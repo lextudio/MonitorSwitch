@@ -11,6 +11,8 @@ internal static class TabletAction
     /// <summary>Hand it to a computer that is connected to it, and leave it.</summary>
     public const string Give = "give";
     public const string Leave = "leave";
+    /// <summary>Ask the person there for a permission, see <see cref="Permission"/>, which is sent in place of the tablet.</summary>
+    public const string Ask = "ask";
 }
 
 // The tablets in the network, and the one this computer uses as one more screen. Each computer finds the tablets itself and
@@ -29,6 +31,7 @@ public partial class MainWindow
         tabletFinder = new TabletFinder(() => Dispatcher.BeginInvoke(TabletsChanged));
         Closing += CloseWithTablet;
         TabletsChanged();
+        WatchPermissions();
     }
 
     private void TabletsChanged()
@@ -71,7 +74,6 @@ public partial class MainWindow
 
     private Peer? PeerShowing(string tablet) => PairedOnline().FirstOrDefault(peer => peer.Tablets.Any(other => other.Id == tablet && other.Shows));
 
-    /// <summary>Gives a tablet to a computer, this one when <paramref name="to"/> is null.</summary>
     // Often something has to be done on the other computer, and a click on a computer switches its display at the same time: the
     // line at the bottom alone is easily missed.
     private void TellNotMoved(Tablet tablet, string name, string problem)
@@ -80,6 +82,7 @@ public partial class MainWindow
         MessageBox.Show(this, problem, $"{tablet.Name} 没有切到 {name}", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
+    /// <summary>Gives a tablet to a computer, this one when <paramref name="to"/> is null.</summary>
     private async Task SwitchTabletAsync(Tablet tablet, Peer? to)
     {
         if (movingTablet) return;
@@ -128,6 +131,8 @@ public partial class MainWindow
     private async Task<SwitchResult> TabletForPeerAsync(string from, string action, string tablet, string to)
     {
         if (installing || closing) return new SwitchResult(false, $"{MachineName} 正在重启，请稍后再试。");
+        if (action == TabletAction.Ask)
+            return missing.Contains(tablet) ? new SwitchResult(true, AskPermission(tablet)) : new SwitchResult(false, $"{MachineName} 不缺这个权限。");
         return await DoTabletAsync(action, tablet, to);
     }
 
@@ -147,7 +152,7 @@ public partial class MainWindow
                     if (tablet == null) return new SwitchResult(false, $"{MachineName} 找不到这块平板。");
                     if (session == null)
                     {
-                        if (!ScreenAllowed() && !ScreenRecorder.Ask()) return new SwitchResult(false, $"{MachineName} 需要录屏权限才能把画面送到平板。请在它的“系统设置 › 隐私与安全性”的录屏一项里允许 MonitorSwitch，再重新打开。");
+                        if (!ScreenAllowed()) return new SwitchResult(false, $"{MachineName} 缺录屏权限，画面送不到平板。{AskPermission(Permission.Screen)}");
                         await StopTabletAsync();
                         UseTablet(tablet);
                         session = tabletSession!;

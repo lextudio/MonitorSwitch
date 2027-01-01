@@ -29,6 +29,7 @@
         <Border Grid.Column="0" Background="#EEF0F5" BorderBrush="#DFE2EA" BorderThickness="0,0,1,0">
             <DockPanel Margin="20,26,16,20">
                 <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                    <StackPanel x:Name="PermissionList"/>
                     <Button x:Name="UpdateButton" Visibility="Collapsed" Background="#DCEFE3" Foreground="#2F7D50" HorizontalContentAlignment="Left" Padding="12,9" Margin="0,0,0,8" Click="Update_Click"/>
                     <Button x:Name="PeersButton" HorizontalContentAlignment="Left" Padding="12,9" Margin="0,0,0,8" Click="Peers_Click"/>
                     <Button x:Name="RefreshButton" Content="↻  刷新显示器" HorizontalContentAlignment="Left" Padding="12,9" Click="Refresh_Click"/>
