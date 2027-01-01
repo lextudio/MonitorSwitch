@@ -96,9 +96,10 @@ public partial class MainWindow
             var screen = new ScreenNode { Name = tablet.Name, Color = NextColor(), Tablet = tablet };
             screens.Add(screen);
             var session = SessionOf(tablet);
-            if (tablets.Contains(tablet)) Connect(screen, Own(), "扩展屏幕", session?.State == TabletState.Showing, () => SwitchTabletAsync(tablet, null));
+            // To find a tablet is not enough: a computer that lacks the driver or the permission for it has no wire until it is set up.
+            if (tablets.Contains(tablet) && (session?.State == TabletState.Showing || ScreenAllowed())) Connect(screen, Own(), "扩展屏幕", session?.State == TabletState.Showing, () => SwitchTabletAsync(tablet, null));
             foreach (var peer in online)
-                if (peer.Tablets.FirstOrDefault(other => other.Id == tablet.Id) is { } place)
+                if (peer.Tablets.FirstOrDefault(other => other.Id == tablet.Id) is { } place && (place.Shows || !peer.Missing.Any(Permission.IsForScreen)))
                     Connect(screen, Other(peer), "扩展屏幕", place.Shows && session?.State != TabletState.Showing, IsPaired(peer) ? () => SwitchTabletAsync(tablet, peer) : null);
             // A computer with another program for the tablet.
             if (session is { HolderName.Length: > 0, HolderId: { } holder } && online.All(peer => peer.Id != holder))
@@ -234,8 +235,7 @@ public partial class MainWindow
         // The guide is for this computer and the paired ones, which have their id as the key.
         bool canGuide = device.Mine || PairedOnline().Any(peer => peer.Id == computer.Key);
         bool hasTablet = computer.Connections.Any(connection => connection.Screen.Tablet != null);
-        // Without what Windows or macOS needs for it, switching would only fail.
-        bool needsGuide = canGuide && (computer.Connections.Count == 0 || device.Mine && others.Count > 0 && others.All(connection => connection.Screen.Tablet != null) && !ScreenAllowed());
+        bool needsGuide = canGuide && computer.Connections.Count == 0;
         var card = new Button
         {
             Content = content, Padding = new Thickness(7, 20, 7, 10), HorizontalContentAlignment = HorizontalAlignment.Stretch,

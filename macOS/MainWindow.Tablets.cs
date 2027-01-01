@@ -46,6 +46,7 @@ public partial class MainWindow
         // One that was in use and comes back, as after an update of this program or when its app was opened again.
         if (tabletSession is null or { State: TabletState.Ended } && !tabletBusy && ScreenAllowed()
             && tablets.FirstOrDefault(tablet => tablet.Id == settings.TabletInUse && before.All(other => other.Id != tablet.Id)) is { } back) UseTablet(back);
+        LookAtPermissions(); // the others have to hear of the tablet and of what is missing for it at once
         peers?.Update(now: true);
         Render();
     }

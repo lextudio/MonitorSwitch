@@ -18,6 +18,8 @@ internal static class Permission
     public const string Size = "size";
 
     public static bool IsKnown(string permission) => permission is Screen or Network or Driver or Size;
+    /// <summary>Without it the computer cannot show anything on a tablet.</summary>
+    public static bool IsForScreen(string permission) => permission is Screen or Driver;
     public static string NameOf(string permission) => permission switch { Screen => "录屏权限", Driver => "虚拟显示器驱动", Size => "这块平板的屏幕尺寸", _ => "本地网络权限" };
     public static string HintOf(string permission) => permission switch
     {
