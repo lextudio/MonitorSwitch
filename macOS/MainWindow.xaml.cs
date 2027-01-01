@@ -183,6 +183,7 @@ internal sealed class DisplayInfo
     public bool OwnInputSure { get; set; }
     /// <summary>It is only the input the display showed when this computer first asked. Nothing else tells it.</summary>
     public bool OwnInputRead { get; set; }
+    public string InputEvidence { get; set; } = "unknown";
     public static List<DisplayInfo> Parse(string output)
     {
         var displays = new List<DisplayInfo>(); DisplayInfo? current = null;

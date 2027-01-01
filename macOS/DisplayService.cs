@@ -72,6 +72,7 @@ internal static class DisplayService
         display.OwnInput = cable.Count == 0 || cable.Contains(display.Read.Value) ? display.Read : cable.Count == 1 ? cable[0] : null;
         display.OwnInputSure = cable.Count == 1 && cable[0] == display.Read;
         display.OwnInputRead = cable.Count != 1;
+        display.InputEvidence = cable.Count == 1 ? "cable" : "current";
         return display;
     }).ToList();
 
@@ -110,6 +111,7 @@ internal static class DisplayService
             // Many displays say 1.0.0.0 at every HDMI input, so only the second one is sure.
             int? hdmi = MacEdid.HdmiInput(identifications, display.Edid);
             (display.OwnInput, display.OwnInputRead, display.OwnInputSure) = (hdmi ?? display.Read, hdmi == null, hdmi == 18);
+            display.InputEvidence = hdmi.HasValue ? "edid" : display.Read.HasValue ? "current" : "unknown";
         }
         return found;
     }

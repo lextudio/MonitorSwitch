@@ -13,6 +13,10 @@ internal static class MacEdid
     [DllImport(IOKit)] private static extern uint IOIteratorNext(uint iterator);
     [DllImport(IOKit)] private static extern int IOObjectRelease(uint item);
     [DllImport(IOKit)] private static extern IntPtr IORegistryEntryCreateCFProperty(uint entry, IntPtr key, IntPtr allocator, uint options);
+    [DllImport(IOKit)] private static extern IntPtr IOServiceMatching([MarshalAs(UnmanagedType.LPUTF8Str)] string name);
+    [DllImport(IOKit)] private static extern int IOServiceGetMatchingServices(uint port, IntPtr matching, out uint iterator);
+    [DllImport(IOKit)] private static extern IntPtr IOAVServiceCreateWithService(IntPtr allocator, uint service);
+    [DllImport(IOKit)] private static extern int IOAVServiceCopyEDID(IntPtr service, out IntPtr data);
     [DllImport(CF)] private static extern IntPtr CFStringCreateWithCString(IntPtr allocator, [MarshalAs(UnmanagedType.LPUTF8Str)] string text, uint encoding);
     [DllImport(CF)] private static extern nuint CFGetTypeID(IntPtr value);
     [DllImport(CF)] private static extern nuint CFDataGetTypeID();
@@ -24,6 +28,46 @@ internal static class MacEdid
     public static List<byte[]> Connected()
     {
         var found = new List<byte[]>();
+        // On Apple Silicon the EDID is often available from the AV service but not as an IORegistry property.
+        // Each AV service is read separately; matching to a display happens below using its EDID UUID.
+        if (OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
+        {
+            try
+            {
+                IntPtr matching = IOServiceMatching("DCPAVServiceProxy");
+                if (matching != IntPtr.Zero && IOServiceGetMatchingServices(0, matching, out uint services) == 0)
+                {
+                    try
+                    {
+                        while (IOIteratorNext(services) is var service and not 0)
+                        {
+                            IntPtr av = IOAVServiceCreateWithService(IntPtr.Zero, service);
+                            IOObjectRelease(service);
+                            if (av == IntPtr.Zero) continue;
+                            try
+                            {
+                                if (IOAVServiceCopyEDID(av, out IntPtr edid) != 0 || edid == IntPtr.Zero) continue;
+                                try
+                                {
+                                    nint length = CFDataGetLength(edid);
+                                    if (length is >= 128 and <= 4096)
+                                    {
+                                        var data = new byte[(int)length];
+                                        Marshal.Copy(CFDataGetBytePtr(edid), data, 0, data.Length);
+                                        found.Add(data);
+                                    }
+                                }
+                                finally { CFRelease(edid); }
+                            }
+                            finally { CFRelease(av); }
+                        }
+                    }
+                    finally { IOObjectRelease(services); }
+                }
+            }
+            catch (Exception ex) when (ex is EntryPointNotFoundException or DllNotFoundException) { }
+        }
+        if (found.Count > 0) return found;
         byte[] plane = new byte[128]; // io_name_t
         "IOService"u8.CopyTo(plane);
         const uint recursively = 1, utf8 = 0x08000100;
@@ -55,7 +99,8 @@ internal static class MacEdid
     {
         var inputs = connected.Where(data => data.Length >= 128 && uuid.Equals($"{Convert.ToHexString(data, 8, 4)}-0000-0000-{Convert.ToHexString(data, 16, 2)}-{Convert.ToHexString(data, 18, 6)}", StringComparison.OrdinalIgnoreCase))
             .Select(HdmiInput).Distinct().ToList();
-        return inputs.Count == 1 ? inputs[0] : null; // two displays of one kind cannot be told apart here
+        // Identical EDID identities do not identify which physical connector was queried.
+        return inputs.Count == 1 && connected.Count(data => data.Length >= 128 && uuid.Equals($"{Convert.ToHexString(data, 8, 4)}-0000-0000-{Convert.ToHexString(data, 16, 2)}-{Convert.ToHexString(data, 18, 6)}", StringComparison.OrdinalIgnoreCase)) == 1 ? inputs[0] : null;
     }
 
     private static int? HdmiInput(byte[] edid)

@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace MonitorSwitch.Mac;
 
 /// <summary>Where a computer is connected to a display. <see cref="Key"/> and <see cref="Serial"/> name the display the same way on every system.</summary>
-internal sealed record PeerDisplay(string Key, string Serial, int Input, bool Sure);
+internal sealed record PeerDisplay(string Key, string Serial, int Input, bool Sure, string Evidence = "unknown");
 
 /// <summary>A display a computer can switch, and what it shows. <see cref="Away"/>: also while it shows another computer.</summary>
 internal sealed record PeerControl(string Key, string Serial, string Name, string Maker, int Current, List<int>? Inputs, bool Away);
@@ -160,7 +160,7 @@ internal sealed class LanPeers : IDisposable
             AppVersion = Version.TryParse(message.AppVersion, out var version) ? version.ToString() : "0.0",
             Form = message.Form is DeviceArt.Laptop or DeviceArt.Mini or DeviceArt.Tower or DeviceArt.AllInOne ? message.Form : "",
             Displays = message.Displays.Where(display => display is { Key.Length: > 0, Input: > 0 and < 256 }).Take(MaxDisplays)
-                .Select(display => display with { Key = Text(display.Key, 40), Serial = Text(display.Serial, 40) }).ToList(),
+                .Select(display => display with { Key = Text(display.Key, 40), Serial = Text(display.Serial, 40), Evidence = display.Evidence is "edid" or "cable" or "current" or "saved" ? display.Evidence : "unknown" }).ToList(),
             // Versions before 1.3 do not say it.
             Controls = (message.Controls ?? []).Where(control => control is { Key.Length: > 0, Current: > 0 and < 256 }).Take(MaxDisplays)
                 .Select(control => control with { Key = Text(control.Key, 40), Serial = Text(control.Serial, 40), Name = Text(control.Name, 40), Maker = Text(control.Maker, 40), Inputs = control.Inputs?.Where(input => input is > 0 and < 256).Distinct().Take(MaxDisplays).ToList() }).ToList(),

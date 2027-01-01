@@ -47,10 +47,13 @@ While `局域网发现` is on, the computer announces itself every 10 seconds by
 
 - the name, system and kind of the computer, and its MonitorSwitch version
 - for each display: name, maker, week and year of manufacture, a hash of the serial number, its inputs, the one it shows and the one this computer uses
+- when this computer reports its own input, whether it is sure and whether the input came from EDID, cable information, the current reading or a saved value
 - for each iPad it finds: its id, name and size, and whether it shows this computer
 - a random id, the public key and the port for updates
 
 Nothing proves who sent such a message, so it can only fill the picture. To switch a display or an iPad, a paired computer has to sign its request for this computer and this one time. Turn `局域网发现` off to send and receive nothing.
+
+On Apple Silicon, the app can read a display's EDID through an undocumented macOS AV service. HDMI physical addresses are hints: some displays report the same address for multiple ports, so HDMI 1 remains a guess. A macOS update can change the service.
 
 ### Pairing, and updates from computer to computer
 

@@ -73,7 +73,7 @@ public partial class MainWindow
     private PeerMessage DescribeThisComputer() => new("MonitorSwitch", 1, settings.PeerId, MachineName, DisplayService.ThisSystem, DisplayService.ThisForm,
         PeerUpdate.ThisVersion.ToString(), identity!.PublicKey, update!.ListenPort, false,
         displays.Where(display => display.PeerKey.Length > 0 && display.OwnInput.HasValue)
-            .Select(display => new PeerDisplay(display.PeerKey, display.SerialHash, display.OwnInput!.Value, display.OwnInputSure)).ToList(),
+            .Select(display => new PeerDisplay(display.PeerKey, display.SerialHash, display.OwnInput!.Value, display.OwnInputSure, display.InputEvidence)).ToList(),
         displays.Where(display => display.PeerKey.Length > 0).Select(OwnControl).OfType<PeerControl>().ToList(),
         tablets.Select(tablet => new PeerTablet(tablet.Id, tablet.Name, SessionOf(tablet)?.State == TabletState.Showing, SessionOf(tablet)?.Panel?.Width ?? 0, SessionOf(tablet)?.Panel?.Height ?? 0)).ToList());
 
@@ -94,10 +94,10 @@ public partial class MainWindow
         foreach (var display in found)
         {
             // A display that answers this computer also while it shows another one tells nothing about the input of this computer.
-            if (display.OwnInputRead && settings.ControlsAway.Contains(display.Selector) && settings.OwnInputs.TryGetValue(display.Selector, out int kept)) display.OwnInput = kept;
+            if (display.OwnInputRead && settings.ControlsAway.Contains(display.Selector) && settings.OwnInputs.TryGetValue(display.Selector, out int kept)) { display.OwnInput = kept; display.InputEvidence = "saved"; }
             bool taken = !display.OwnInputSure && settings.ForDisplay(display).Any(entry => entry.Code == display.OwnInput && entry.PeerSure);
             if (display.OwnInput is int own && !taken) settings.OwnInputs[display.Selector] = own;
-            else display.OwnInput = settings.OwnInputs.TryGetValue(display.Selector, out int known) && known != display.OwnInput ? known : null;
+            else { display.OwnInput = settings.OwnInputs.TryGetValue(display.Selector, out int known) && known != display.OwnInput ? known : null; display.InputEvidence = display.OwnInput.HasValue ? "saved" : "unknown"; }
         }
     }
 
