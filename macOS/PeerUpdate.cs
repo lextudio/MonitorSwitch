@@ -10,7 +10,7 @@ using System.Text.Json;
 
 namespace MonitorSwitch.Mac;
 
-/// <summary>The key of this computer. Others take its program only after the user has typed the code of this key there once.</summary>
+/// <summary>The key of this computer. Others take its program only after a pairing.</summary>
 internal sealed class Identity
 {
     private readonly ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
@@ -36,14 +36,6 @@ internal sealed class Identity
         }
         catch (Exception exception) when (exception is CryptographicException or FormatException) { return false; }
     }
-
-    /// <summary>Twelve digits to compare. They are slow to compute, so nobody can search for another key with the same ones.</summary>
-    public static string Code(string publicKey)
-    {
-        byte[] hash = Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(publicKey), "MonitorSwitch pairing"u8, 200_000, HashAlgorithmName.SHA256, 8);
-        string digits = (BinaryPrimitives.ReadUInt64BigEndian(hash) % 1_000_000_000_000).ToString("D12");
-        return $"{digits[..4]} {digits[4..8]} {digits[8..]}";
-    }
 }
 
 /// <summary>
@@ -54,9 +46,12 @@ internal sealed class Identity
 internal sealed class PeerUpdate : IDisposable
 {
     private sealed record Hello(string App, string Role, string Id);
+    private sealed record PairOffer(string Id, string PublicKey, string Nonce);
+    private sealed record PairProof(string PublicKey, string Proof);
+    private sealed record Friends(string App, string For, Dictionary<string, string> Trusted);
     private sealed record Manifest(string App, string Version, Dictionary<string, string> Files);
 
-    private const int Port = 47823, MaxFrame = 4 << 20;
+    private const int MaxFrame = 4 << 20;
     private const long MaxFile = 300L << 20;
     private const string Program = "MonitorSwitch.Mac.dll";
     public static readonly Version ThisVersion = Normal(typeof(PeerUpdate).Assembly.GetName().Version!);
@@ -65,20 +60,27 @@ internal sealed class PeerUpdate : IDisposable
 
     private readonly string id;
     private readonly Identity identity;
-    private readonly Func<string, string?> trustedKey;
+    private readonly Func<Dictionary<string, string>> trusted;
+    private readonly Action<string, string> paired;
+    private readonly Action<string, Dictionary<string, string>> vouched;
     private readonly Action<string, Version> received;
     private readonly TcpListener listener;
     private readonly CancellationTokenSource stop = new();
-    private readonly SemaphoreSlim receiving = new(1, 1), sending = new(2, 2);
+    private readonly SemaphoreSlim receiving = new(1, 1), sending = new(2, 2), pairing = new(1, 1);
+
+    /// <summary>What the user types on another computer to pair it with this one. A new one after every pairing.</summary>
+    public string PairingCode { get; private set; } = NewCode();
 
     public int ListenPort => ((IPEndPoint)listener.LocalEndpoint).Port;
 
-    /// <param name="trustedKey">The key of a paired computer by its id; null for any other.</param>
+    /// <param name="trusted">The keys of the paired computers by their ids.</param>
+    /// <param name="paired">A computer, by id and key, has proved that its user knows the code. Called on any thread.</param>
+    /// <param name="vouched">A paired computer names those it is paired with. Called on any thread.</param>
     /// <param name="received">A complete, checked update lies in the given folder. Called on any thread.</param>
-    public PeerUpdate(string id, Identity identity, Func<string, string?> trustedKey, Action<string, Version> received)
+    public PeerUpdate(string id, Identity identity, Func<Dictionary<string, string>> trusted, Action<string, string> paired, Action<string, Dictionary<string, string>> vouched, Action<string, Version> received)
     {
-        (this.id, this.identity, this.trustedKey, this.received) = (id, identity, trustedKey, received);
-        listener = new TcpListener(IPAddress.Any, Port);
+        (this.id, this.identity, this.trusted, this.paired, this.vouched, this.received) = (id, identity, trusted, paired, vouched, received);
+        listener = new TcpListener(IPAddress.Any, LanPeers.Port);
         try { listener.Start(4); }
         catch (SocketException)
         {
@@ -93,6 +95,74 @@ internal sealed class PeerUpdate : IDisposable
 
     /// <summary>Offers this program to a computer with an older one, whose own question may not get through a firewall.</summary>
     public Task OfferAsync(Peer peer) => ConnectAsync(peer, "offer", SendAsync);
+
+    /// <summary>Pairs both computers with the code shown on the other one. False when the code is wrong.</summary>
+    public async Task<bool> PairAsync(Peer peer, string code)
+    {
+        bool done = false;
+        await ConnectAsync(peer, "pair", async stream =>
+        {
+            var offer = JsonSerializer.Deserialize<PairOffer>(await ReadFrameAsync(stream));
+            if (offer is not { PublicKey: not null, Nonce.Length: 32 } || offer.Id != peer.Id) return;
+            string about = About(id, identity.PublicKey, offer);
+            byte[] secret = await Task.Run(() => Secret(code, offer.Nonce));
+            await WriteFrameAsync(stream, JsonSerializer.SerializeToUtf8Bytes(new PairProof(identity.PublicKey, Proof(secret, "asks", about))));
+            // Only who knows the code can answer, so this also proves the key of the other computer.
+            if (!Matches(Encoding.ASCII.GetString(await ReadFrameAsync(stream)), Proof(secret, "answers", about))) return;
+            paired(offer.Id, offer.PublicKey);
+            done = true;
+        });
+        return done;
+    }
+
+    private async Task AcceptPairingAsync(Stream stream, string from)
+    {
+        if (!Guid.TryParse(from, out _) || from == id || !await pairing.WaitAsync(0)) return;
+        try
+        {
+            string code = PairingCode;
+            var offer = new PairOffer(id, identity.PublicKey, Convert.ToHexString(RandomNumberGenerator.GetBytes(16)));
+            await WriteFrameAsync(stream, JsonSerializer.SerializeToUtf8Bytes(offer));
+            var proof = JsonSerializer.Deserialize<PairProof>(await ReadFrameAsync(stream));
+            if (proof is not { PublicKey.Length: > 0 and < 300, Proof: not null }) return;
+            string about = About(from, proof.PublicKey, offer);
+            byte[] secret = Secret(code, offer.Nonce);
+            if (!Matches(proof.Proof, Proof(secret, "asks", about)))
+            {
+                await Task.Delay(1000, stop.Token); // no quick guessing
+                await WriteFrameAsync(stream, []);
+                return;
+            }
+            PairingCode = NewCode();
+            paired(from, proof.PublicKey);
+            await WriteFrameAsync(stream, Encoding.ASCII.GetBytes(Proof(secret, "answers", about)));
+        }
+        finally { pairing.Release(); }
+    }
+
+    /// <summary>Tells a paired computer which others this one is paired with, and learns the same from it.</summary>
+    public Task ExchangeFriendsAsync(Peer peer) => ConnectAsync(peer, "friends", stream => ShareFriendsAsync(stream, peer.Id));
+
+    private async Task ShareFriendsAsync(Stream stream, string other)
+    {
+        var known = trusted();
+        if (known.GetValueOrDefault(other) is not { } key) return;
+        byte[] own = JsonSerializer.SerializeToUtf8Bytes(new Friends(FriendsApp, other, known));
+        await WriteFrameAsync(stream, own);
+        await WriteFrameAsync(stream, identity.Sign(own));
+        byte[] data = await ReadFrameAsync(stream), signature = await ReadFrameAsync(stream);
+        if (!Identity.Verify(key, data, signature)) return;
+        if (JsonSerializer.Deserialize<Friends>(data) is { App: FriendsApp, Trusted: not null } friends && friends.For == id) vouched(other, friends.Trusted);
+    }
+
+    private const string FriendsApp = "MonitorSwitch friends"; // never the same as in a manifest: both are signed with one key
+
+    private static string NewCode() => RandomNumberGenerator.GetInt32(1_000_000).ToString("D6") + RandomNumberGenerator.GetInt32(1_000_000).ToString("D6");
+    // Slow on purpose: who listens in the network cannot try all codes.
+    private static byte[] Secret(string code, string nonce) => Rfc2898DeriveBytes.Pbkdf2(code, Encoding.ASCII.GetBytes(nonce), 300_000, HashAlgorithmName.SHA256, 32);
+    private static string About(string id, string key, PairOffer offer) => string.Join("\n", id, key, offer.Id, offer.PublicKey, offer.Nonce);
+    private static string Proof(byte[] secret, string role, string about) => Convert.ToHexString(HMACSHA256.HashData(secret, Encoding.UTF8.GetBytes(role + "\n" + about)));
+    private static bool Matches(string a, string b) => CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(a), Encoding.UTF8.GetBytes(b));
 
     private async Task ConnectAsync(Peer peer, string role, Func<Stream, Task> talk)
     {
@@ -122,6 +192,8 @@ internal sealed class PeerUpdate : IDisposable
                         var hello = JsonSerializer.Deserialize<Hello>(await ReadFrameAsync(stream));
                         if (hello is { App: "MonitorSwitch", Role: "want" }) await SendAsync(stream);
                         else if (hello is { App: "MonitorSwitch", Role: "offer", Id: not null }) await ReceiveAsync(stream, hello.Id);
+                        else if (hello is { App: "MonitorSwitch", Role: "pair", Id: not null }) await AcceptPairingAsync(stream, hello.Id);
+                        else if (hello is { App: "MonitorSwitch", Role: "friends", Id: not null }) await ShareFriendsAsync(stream, hello.Id);
                     }
                     catch (Exception exception) { Trace.WriteLine("MonitorSwitch update: " + exception.Message); }
             });
@@ -154,7 +226,7 @@ internal sealed class PeerUpdate : IDisposable
 
     private async Task ReceiveAsync(Stream stream, string from)
     {
-        if (trustedKey(from) is not { } key || !await receiving.WaitAsync(0)) return;
+        if (trusted().GetValueOrDefault(from) is not { } key || !await receiving.WaitAsync(0)) return;
         try
         {
             byte[] data = await ReadFrameAsync(stream), signature = await ReadFrameAsync(stream);

@@ -172,12 +172,20 @@ public partial class MainWindow
         return (dialog, panel);
     }
 
-    private static void AddDialogButtons(Window dialog, Panel panel, string action, Func<bool> accept)
+    private static void AddDialogButtons(Window dialog, Panel panel, string action, Func<bool> accept) => AddDialogButtons(dialog, panel, action, () => Task.FromResult(accept()));
+
+    private static void AddDialogButtons(Window dialog, Panel panel, string action, Func<Task<bool>> accept)
     {
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
         buttons.Children.Add(new Button { Content = "关闭", IsCancel = true, Padding = new Thickness(18, 8, 18, 8), Margin = new Thickness(0, 0, 8, 0) });
         var ok = new Button { Content = action, IsDefault = true, Padding = new Thickness(18, 8, 18, 8), Background = Brush("#3F74CB"), Foreground = Brushes.White };
-        ok.Click += (_, _) => { if (accept()) dialog.DialogResult = true; };
+        ok.Click += async (_, _) =>
+        {
+            ok.IsEnabled = false;
+            bool done = await accept();
+            ok.IsEnabled = true;
+            if (done && dialog.IsVisible) dialog.DialogResult = true;
+        };
         buttons.Children.Add(ok);
         panel.Children.Add(buttons);
     }

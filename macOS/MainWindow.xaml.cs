@@ -279,6 +279,8 @@ internal sealed class Settings
     public string? PrivateKey { get; set; }
     /// <summary>The paired computers, by id, with the key that has to sign their updates.</summary>
     public Dictionary<string, string> Trusted { get; set; } = new();
+    /// <summary>The computers the user has unpaired here: no other computer can bring them back.</summary>
+    public HashSet<string> Unpaired { get; set; } = new();
     public List<InputEntry> ForDisplay(DisplayInfo display)
     {
         if (!Displays.TryGetValue(display.Selector, out var list)) Displays[display.Selector] = list = (display.Inputs ?? new List<int> { 17, 18, 15 }).Select(code => new InputEntry { Code = code }).ToList();

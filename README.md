@@ -14,7 +14,7 @@ It draws each display with its inputs and the computers on them. Click a compute
 
 DDC/CI has to be supported by the monitor and turned on in its own menu.
 
-Version 1.1.0 was tested on Windows only. The macOS side of it has not been run yet.
+Version 1.2.0 was tested on Windows only. The macOS side of it has not been run yet.
 
 ## Good to know
 
@@ -35,14 +35,16 @@ Nothing proves who sent such a message, so it can only put names into the pictur
 
 ### Updates from computer to computer
 
-A computer with a newer version can hand it to the others, without a download from the internet. That needs a pairing, once, in each direction you want:
+A paired computer with a newer version hands it to the others, without a download from the internet. To pair two computers:
 
-1. Click the other computer in the list, on both computers.
-2. Type the 12 digits shown on the computer that will give updates into the one that will receive them.
+1. Click one of them in the list on the other, and the other way round, so that both show their codes.
+2. Type the 12 digits of one of them into the other. Once is enough: both are then paired with each other.
 
-From then on the receiver takes newer versions by itself and restarts. It asks only for the files that differ, checks the signature of the paired computer and the hash of every file, and goes back to the old version when the new one does not start. Windows and macOS use the same files, except for the small Windows starter, which is never replaced. Updates are signed but not encrypted.
+Pairings spread: when A is paired with B, and B with C, then A and C are paired too, as soon as they have seen B. Unpairing a computer counts for the computer where you do it, and others cannot bring it back there. The code is used up by a pairing and is never sent over the network.
 
-Pair only computers you trust: a paired computer can install a program on this one.
+From then on every computer takes newer versions by itself and restarts. It asks only for the files that differ, checks the signature of the paired computer and the hash of every file, and goes back to the old version when the new one does not start. Windows and macOS use the same files, except for the small Windows starter, which is never replaced. Updates are signed but not encrypted.
+
+Pair only computers you trust: every paired computer, and every computer paired with it, can install a program on this one.
 
 ## Build
 
@@ -71,8 +73,8 @@ The project in the root folder is an older tool with a tray menu only, for a mon
 
 - 点击图里的电脑切换画面，右键编辑或删除。显示器要支持并打开 DDC/CI。
 - 同一局域网里运行 MonitorSwitch 的电脑会互相发现，自动填好机器名和系统。可以用“局域网发现”关掉。
-- 配对一次以后，一台电脑更新了，另一台会直接从它那里取新版，自动更新并重启。只和你信任的电脑配对。
-- 1.1.0 只在 Windows 上测试过，Mac 上还没有运行过。
+- 在一台上输入另一台的配对码，两台就互相配对；A 和 B、B 和 C 配对后，A 和 C 也自动配对。一台更新了，其他的直接从它那里取新版，自动更新并重启。只和你信任的电脑配对。
+- 1.2.0 只在 Windows 上测试过，Mac 上还没有运行过。
 
 ## License
 

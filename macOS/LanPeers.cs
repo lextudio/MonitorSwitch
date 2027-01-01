@@ -19,7 +19,9 @@ internal sealed record Peer(string Id, string Name, string System, string Form, 
 /// </summary>
 internal sealed class LanPeers : IDisposable
 {
-    private const int Port = 47823, MaxPeers = 32, MaxDisplays = 16;
+    /// <summary>MONITORSWITCH_PORT keeps tests apart from the computers in use.</summary>
+    public static readonly int Port = int.TryParse(Environment.GetEnvironmentVariable("MONITORSWITCH_PORT"), out int port) ? port : 47823;
+    private const int MaxPeers = 32, MaxDisplays = 16;
     private static readonly IPAddress Group = IPAddress.Parse("239.255.77.83");
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(10), Lifetime = TimeSpan.FromSeconds(35);
 

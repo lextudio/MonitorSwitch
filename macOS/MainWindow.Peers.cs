@@ -15,7 +15,8 @@ public partial class MainWindow
     private PeerUpdate? update;
     private Identity? identity;
     private bool installing;
-    private readonly Dictionary<string, DateTime> tried = new();
+    private readonly Dictionary<string, DateTime> tried = new(), shared = new();
+    private Window? pairDialog;
     private DispatcherTimer? updateTimer;
 
     private void StartPeers()
@@ -26,7 +27,8 @@ public partial class MainWindow
             {
                 identity ??= new Identity(settings.PrivateKey);
                 settings.PrivateKey = identity.Export();
-                update = new PeerUpdate(settings.PeerId, identity, id => Dispatcher.Invoke(() => settings.Trusted.GetValueOrDefault(id)),
+                update = new PeerUpdate(settings.PeerId, identity, () => Dispatcher.Invoke(() => new Dictionary<string, string>(settings.Trusted)),
+                    (id, key) => Dispatcher.Invoke(() => Paired(id, key)), (id, friends) => Dispatcher.BeginInvoke(() => Vouched(id, friends)),
                     (folder, version) => Dispatcher.BeginInvoke(() => Install(folder, version)));
                 peers = new LanPeers(settings.PeerId, DescribeThisComputer, () => Dispatcher.BeginInvoke(PeersChanged));
             }
@@ -132,6 +134,14 @@ public partial class MainWindow
     private async void LookForUpdates()
     {
         if (peers == null || update == null || installing) return;
+        foreach (var peer in peers.Peers.Where(peer => peer.Online && IsPaired(peer)))
+        {
+            if (shared.TryGetValue(peer.Id, out var last) && DateTime.UtcNow - last < TimeSpan.FromMinutes(1)) continue;
+            shared[peer.Id] = DateTime.UtcNow;
+            try { await update.ExchangeFriendsAsync(peer); }
+            catch (Exception) { /* An older version, or a firewall: then the other computer asks. */ }
+            if (peers == null || update == null || installing) return;
+        }
         foreach (var peer in peers.Peers.Where(peer => peer.Online && peer.AppVersion != PeerUpdate.ThisVersion))
         {
             bool newer = peer.AppVersion > PeerUpdate.ThisVersion;
@@ -178,44 +188,79 @@ public partial class MainWindow
         if (((Button)sender).Tag is Peer peer) Pair(peer);
     }
 
+    // Both computers get here, whichever of them the code was typed on.
+    private void Paired(string id, string key)
+    {
+        settings.Trusted[id] = key;
+        settings.Unpaired.Remove(id);
+        TrustChanged();
+        if (pairDialog?.Tag as string == id) pairDialog.Close();
+        Status.Text = $"已与 {peers?.Peers.FirstOrDefault(peer => peer.Id == id)?.Name ?? "另一台电脑"} 互相配对。";
+    }
+
+    // Whom a paired computer trusts, this one trusts too. A key that is known already is never replaced.
+    private void Vouched(string from, Dictionary<string, string> friends)
+    {
+        if (!settings.Trusted.ContainsKey(from)) return;
+        bool added = false;
+        foreach (var (id, key) in friends)
+        {
+            if (id == settings.PeerId || settings.Trusted.ContainsKey(id) || settings.Unpaired.Contains(id) || settings.Trusted.Count >= 64) continue;
+            if (!Guid.TryParse(id, out _) || key is not { Length: > 0 and < 300 }) continue;
+            settings.Trusted[id] = key;
+            added = true;
+        }
+        if (added) TrustChanged();
+    }
+
+    private void TrustChanged()
+    {
+        Save();
+        tried.Clear();
+        shared.Clear();
+        RenderPeers();
+    }
+
     private void Pair(Peer peer)
     {
-        if (identity == null) return;
-        var (dialog, panel) = NewDialog($"与 {peer.Name} 配对");
-        bool paired = IsPaired(peer);
-        panel.Children.Add(Note(paired
-            ? $"已配对。{peer.Name} 有新版时，这台会自动更新并重启。"
-            : $"配对后，{peer.Name} 有新版时，这台会自动更新并重启。在 {peer.Name} 的同一个窗口里能看到它的配对码，在这里输入一次。"));
-        TextBox? code = null;
-        if (!paired)
+        if (update == null) return;
+        bool isPaired = IsPaired(peer);
+        var (dialog, panel) = NewDialog(isPaired ? peer.Name : $"与 {peer.Name} 配对");
+        if (isPaired)
         {
-            panel.Children.Add(Caption($"{peer.Name} 的配对码（12 位数字）"));
-            panel.Children.Add(code = Box(""));
+            panel.Children.Add(Note($"已互相配对。任何一台有新版，另一台都会自动更新并重启。取消后，这台不再接收 {peer.Name} 的更新。"));
+            AddDialogButtons(dialog, panel, "取消配对", () => { settings.Trusted.Remove(peer.Id); settings.Unpaired.Add(peer.Id); TrustChanged(); return true; });
+            dialog.ShowDialog();
+            return;
         }
-        panel.Children.Add(Caption($"这台电脑（{MachineName}）的配对码"));
-        panel.Children.Add(new TextBlock { Text = Identity.Code(identity.PublicKey), FontSize = 22, FontWeight = FontWeights.SemiBold, Foreground = Brush("#315C9F"), Margin = new Thickness(0, 0, 0, 4) });
-        panel.Children.Add(Note($"要让 {peer.Name} 也从这台自动更新，就在那边输入这个码。"));
+        panel.Children.Add(Note("只要在其中一台输入另一台的配对码，两台就互相配对，它们各自配对过的电脑也会自动加入。以后任何一台有新版，其他的都会自动更新并重启。"));
+        panel.Children.Add(Caption($"输入 {peer.Name} 的配对码（在那台的列表里点击 {MachineName} 就能看到）"));
+        var code = Box("");
+        panel.Children.Add(code);
+        panel.Children.Add(Caption($"或者在 {peer.Name} 上输入这台的配对码"));
+        string own = update.PairingCode;
+        panel.Children.Add(new TextBlock { Text = $"{own[..4]} {own[4..8]} {own[8..]}", FontSize = 22, FontWeight = FontWeights.SemiBold, Foreground = Brush("#315C9F"), Margin = new Thickness(0, 0, 0, 4) });
         var error = Note("");
         error.Foreground = Brush("#B4483C");
         panel.Children.Add(error);
-        AddDialogButtons(dialog, panel, paired ? "取消配对" : "配对", () =>
+        AddDialogButtons(dialog, panel, "配对", async () =>
         {
-            if (paired) { settings.Trusted.Remove(peer.Id); return true; }
-            if (new string(code!.Text.Where(char.IsAsciiDigit).ToArray()) != Identity.Code(peer.PublicKey).Replace(" ", ""))
+            string typed = new(code.Text.Where(char.IsAsciiDigit).ToArray());
+            if (typed.Length != 12) { error.Text = "配对码是 12 位数字。"; return false; }
+            error.Text = "正在配对…";
+            try
             {
-                error.Text = "配对码不对。请对照另一台窗口里显示的数字。";
-                return false;
+                if (update != null && await update.PairAsync(peer, typed)) return true;
+                error.Text = $"配对码不对。请对照 {peer.Name} 窗口里现在显示的数字。";
             }
-            settings.Trusted[peer.Id] = peer.PublicKey;
-            tried.Remove(peer.Id);
-            return true;
+            catch (Exception) { error.Text = $"连不上 {peer.Name}，可能被防火墙挡住了。请改为在 {peer.Name} 上输入这台的配对码。"; }
+            return false;
         });
-        if (dialog.ShowDialog() != true) return;
-        Save();
-        RenderPeers();
+        (dialog.Tag, pairDialog) = (peer.Id, dialog);
+        dialog.ShowDialog();
+        pairDialog = null;
         LookForUpdates();
     }
-
     private void RenderPeers()
     {
         PeersButton.Content = peers != null ? "局域网发现：开" : "局域网发现：关";
