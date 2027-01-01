@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- dotnet publish Windows/Setup -c Release -r win-x64, on Windows with the C++ build tools. See README.md here. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AssemblyName>MonitorSwitch-setup</AssemblyName>
+    <RootNamespace>MonitorSwitch.Setup</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <OptimizationPreference>Size</OptimizationPreference>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>../../MonitorSwitch.ico</ApplicationIcon>
+    <Version>1.0.0</Version>
+    <Product>MonitorSwitch Setup</Product>
+    <Company>LeXtudio Inc.</Company>
+    <AssemblyTitle>MonitorSwitch Setup</AssemblyTitle>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+</Project>

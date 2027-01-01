@@ -108,7 +108,9 @@ public partial class MainWindow
             Canvas.SetLeft(element, center - elementWidth / 2); Canvas.SetTop(element, top);
             canvas.Children.Add(element);
         }
-        canvas.Children.Add(new WireDiagram(width, cardTop - TagHeight / 2, screens.Select((screen, lane) => new WireDiagram.Group(screen.Color, screen.Center, WireTop + 24 + lane * LaneHeight, screen.Connections.Select(connection => new WireDiagram.Wire(connection.X, connection.Active, Explain(connection), async () => await UseConnectionAsync(connection))).ToList())).ToList(), WireTop));
+        var wires = new WireDiagram(width, cardTop - TagHeight / 2, screens.Select((screen, lane) => new WireDiagram.Group(screen.Color, screen.Center, WireTop + 24 + lane * LaneHeight, screen.Connections.Select(connection => new WireDiagram.Wire(connection.X, connection.Active, Explain(connection), async () => await UseConnectionAsync(connection))).ToList())).ToList(), WireTop);
+        wires.SharedClick += () => Status.Text = "这一段是几台电脑共用的。请点靠近电脑的那一段，或者电脑上面的接口。";
+        canvas.Children.Add(wires);
         foreach (var screen in screens) Place(DrawScreen(screen), screen.Center, 0, ScreenSpace - 16);
         foreach (var computer in computers) Place(DrawComputer(computer), computer.Center, cardTop, CardWidth);
         foreach (var connection in computers.SelectMany(computer => computer.Connections))

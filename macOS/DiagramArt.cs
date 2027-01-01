@@ -21,6 +21,9 @@ internal sealed class WireDiagram : FrameworkElement
     private readonly List<Group> groups;
     private Wire? under;
 
+    /// <summary>A click where the wires of a screen still run together, so it does not say which one is meant.</summary>
+    public event Action? SharedClick;
+
     public WireDiagram(double width, double bottom, List<Group> groups, double top)
         => (Width, Height, this.bottom, this.groups, this.top) = (width, bottom, bottom, groups, top);
 
@@ -32,8 +35,11 @@ internal sealed class WireDiagram : FrameworkElement
     }
 
     /// <summary>The wire at a point; null for none, and where the wires of a screen still run together.</summary>
-    public Wire? Find(Point point)
+    public Wire? Find(Point point) => Find(point, out _);
+
+    private Wire? Find(Point point, out bool isShared)
     {
+        isShared = false;
         const double reach = 7;
         var near = new List<(double Distance, Group Group, Wire Wire)>();
         foreach (var group in groups)
@@ -46,7 +52,8 @@ internal sealed class WireDiagram : FrameworkElement
             }
         if (near.Count == 0) return null;
         var best = near.MinBy(item => item.Distance);
-        return near.Any(item => item.Wire != best.Wire && item.Group == best.Group && item.Distance - best.Distance < 1) ? null : best.Wire;
+        isShared = near.Any(item => item.Wire != best.Wire && item.Group == best.Group && item.Distance - best.Distance < 1);
+        return isShared ? null : best.Wire;
     }
 
     private void PointAt(Wire? wire)
@@ -59,12 +66,18 @@ internal sealed class WireDiagram : FrameworkElement
 
     protected override void OnMouseMove(System.Windows.Input.MouseEventArgs e) { base.OnMouseMove(e); PointAt(Find(e.GetPosition(this))); }
     protected override void OnMouseLeave(System.Windows.Input.MouseEventArgs e) { base.OnMouseLeave(e); PointAt(null); }
-    protected override void OnMouseLeftButtonUp(System.Windows.Input.MouseButtonEventArgs e) { base.OnMouseLeftButtonUp(e); Find(e.GetPosition(this))?.Click(); }
+    protected override void OnMouseLeftButtonUp(System.Windows.Input.MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonUp(e);
+        if (Find(e.GetPosition(this), out bool isShared) is { } wire) wire.Click();
+        else if (isShared) SharedClick?.Invoke();
+    }
 
     protected override void OnRender(DrawingContext drawing)
     {
         // Without something drawn there the mouse would only be seen on the thin lines.
-        drawing.DrawRectangle(Brushes.Transparent, null, new Rect(0, top, Width, bottom - top));        void Draw(Group group, bool active, Brush brush, double width)
+        drawing.DrawRectangle(Brushes.Transparent, null, new Rect(0, top, Width, bottom - top));
+        void Draw(Group group, bool active, Brush brush, double width)
         {
             foreach (var wire in group.Wires.Where(wire => wire.Active == active))
                 drawing.DrawGeometry(null, new Pen(brush, width) { LineJoin = PenLineJoin.Round }, Path(Start(group), group.Lane, wire.End));

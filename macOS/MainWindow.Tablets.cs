@@ -72,6 +72,14 @@ public partial class MainWindow
     private Peer? PeerShowing(string tablet) => PairedOnline().FirstOrDefault(peer => peer.Tablets.Any(other => other.Id == tablet && other.Shows));
 
     /// <summary>Gives a tablet to a computer, this one when <paramref name="to"/> is null.</summary>
+    // Often something has to be done on the other computer, and a click on a computer switches its display at the same time: the
+    // line at the bottom alone is easily missed.
+    private void TellNotMoved(Tablet tablet, string name, string problem)
+    {
+        Status.Text = problem;
+        MessageBox.Show(this, problem, $"{tablet.Name} 没有切到 {name}", MessageBoxButton.OK, MessageBoxImage.Warning);
+    }
+
     private async Task SwitchTabletAsync(Tablet tablet, Peer? to)
     {
         if (movingTablet) return;
@@ -84,14 +92,14 @@ public partial class MainWindow
             if (own ? to == null : from?.Id == target) { Status.Text = $"{tablet.Name} 已经在显示 {name}。"; return; }
             Status.Text = $"正在把 {tablet.Name} 切到 {name}…";
             var taken = await AskTabletAsync(to, TabletAction.Take, tablet.Id);
-            if (!taken.Sent) { Status.Text = taken.Problem; return; }
+            if (!taken.Sent) { TellNotMoved(tablet, name, taken.Problem); return; }
             if (own || from != null)
             {
                 var given = await AskTabletAsync(from, TabletAction.Give, tablet.Id, target);
                 if (!given.Sent)
                 {
                     await AskTabletAsync(to, TabletAction.Leave, tablet.Id);
-                    Status.Text = given.Problem;
+                    TellNotMoved(tablet, name, given.Problem);
                     return;
                 }
             }

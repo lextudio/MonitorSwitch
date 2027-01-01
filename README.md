@@ -7,11 +7,11 @@ One picture has all screens and all computers. The wires of each screen have its
 ## Install
 
 1. Install the [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).
-2. Download the zip from [Releases](https://github.com/lextudio/MonitorSwitch/releases) and unpack it to a folder of your own, where the program may change its files. It is the same zip for every system.
-3. Start it:
-   - **Windows:** `MonitorSwitch.Mac.exe`
-   - **macOS (Apple Silicon):** open `MonitorSwitch.app` and leave it in the folder with the other files. `dotnet MonitorSwitch.Mac.dll` works too, but then macOS gives the permissions to the program you started it from. Only a Mac that has to switch a display by itself needs `brew install m1ddc`, see below.
+2. Get the file for your system from [Releases](https://github.com/lextudio/MonitorSwitch/releases):
+   - **Windows 11:** run `MonitorSwitch-setup.exe`. It installs the latest version for you alone, without an administrator, and adds it to the Start menu.
+   - **macOS (Apple Silicon):** open `MonitorSwitch-macos.dmg` and drag MonitorSwitch to Applications. Only a Mac that has to switch a display by itself needs `brew install m1ddc`, see below.
 
+Both keep the program in a folder of your own (`%LOCALAPPDATA%\Programs\MonitorSwitch`, `~/Library/Application Support/MonitorSwitch/program`), where the updates from your other computers can change it. `MonitorSwitch-win.zip` is what the Windows setup downloads; you can also unpack it yourself and run `MonitorSwitch.Mac.exe`.
 DDC/CI has to be supported by the monitor and turned on in its own menu.
 
 Version 1.3.0 was tested on Windows, with several copies of the program that played the other computers. On Macs, finding the other computers, pairing and updates have worked since 1.2.0. Switching a monitor by a Mac itself has not been tested yet. In 1.4.0 an iPad was used as the screen of one Mac; handing it from Mac to Mac was tested with a program that plays the iPad, see `tests/FakeTablet`.
@@ -76,7 +76,9 @@ dotnet build macOS/MonitorSwitch.Mac.csproj -c Release
 
 OpenAvalon, which brings WPF to macOS, is a preview dependency and comes from NuGet. Raise `Version` in the project file with every release, or the other computers see no update.
 
-On a Mac this also makes `MonitorSwitch.app`. Add `-p:MacSigner="<certificate>"` to sign it with a certificate of your keychain: without one, macOS asks for the permissions again after every change of it.
+On a Mac this also makes `MonitorSwitch.app`. Add `-p:MacSigner="<certificate>"` to sign it with a certificate of your keychain: without one, macOS asks for the permissions again after every change of it. An update from another computer keeps an app signed with a certificate when its own is not.
+
+On a Mac, `pwsh package.ps1 -MacSigner "<certificate>" -NotaryProfile <profile>` makes the disk image and the zip of a release. The setup for Windows is built once, see [Windows/Setup](Windows/Setup/README.md).
 
 A debug build has its own settings and port, so that the computers in use never take it for an update. `tests/FakeTablet` plays an iPad for it, see the variables in `macOS/Tablets/TestTablet.cs`.
 
@@ -91,11 +93,12 @@ The project in the root folder is an older tool with a tray menu only, for a mon
 
 ## 中文说明
 
-多台电脑共用一台显示器时，用它切换显示器的信号源，不用去按显示器上的按钮。Windows 和 Mac 用同一个安装包。
+多台电脑共用一台显示器时，用它切换显示器的信号源，不用去按显示器上的按钮。
 
 1. 安装 [.NET 10 运行时](https://dotnet.microsoft.com/download/dotnet/10.0)。
-2. 从 [Releases](https://github.com/lextudio/MonitorSwitch/releases) 下载 zip，解压到自己的文件夹。
-3. Windows 运行 `MonitorSwitch.Mac.exe`；Mac（Apple 芯片）打开 `MonitorSwitch.app`（要和其他文件留在同一个文件夹里）。只有要由 Mac 自己切换显示器时，才需要 `brew install m1ddc`。
+2. 从 [Releases](https://github.com/lextudio/MonitorSwitch/releases) 下载：
+   - Windows 11 运行 `MonitorSwitch-setup.exe`，它会下载最新版，只安装给你自己，不需要管理员。
+   - Mac（Apple 芯片）打开 `MonitorSwitch-macos.dmg`，把 MonitorSwitch 拖到“应用程序”。只有要由 Mac 自己切换显示器时，才需要 `brew install m1ddc`。
 
 - 所有屏幕和电脑画在一张图里，每块屏幕的连线一种颜色，正在用的加粗。点连线或它下端的接口，只切那一块屏幕；点电脑，把它连着的屏幕都切给它。右键编辑或删除。
 - iPad 装上 OpenDisplay 的 App 并打开，就能当 Mac 的扩展屏，也能在几台 Mac 之间切换。Mac 上不需要 OpenDisplay。第一次要允许录屏；画面在局域网里直接传给 iPad，没有加密。还不支持触控和声音，Windows 电脑暂时也不能用 iPad 当屏幕。

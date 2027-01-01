@@ -51,6 +51,7 @@ internal sealed class PeerUpdate : IDisposable
 {
     private sealed record Hello(string App, string Role, string Id);
     private sealed record PairOffer(string Id, string PublicKey, string Nonce);
+    private const string MacStarter = "MonitorSwitch.app";
     private sealed record PairProof(string PublicKey, string Proof);
     private sealed record Friends(string App, string For, Dictionary<string, string> Trusted);
     private sealed record SwitchRequest(string App, string For, string Nonce, string Key, string Serial, int Input);
@@ -63,6 +64,8 @@ internal sealed class PeerUpdate : IDisposable
     private const string Program = "MonitorSwitch.Mac.dll";
     public static readonly Version ThisVersion = Normal(typeof(PeerUpdate).Assembly.GetName().Version!);
     private static readonly string Folder = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
+    // Where the application of the disk image keeps the program, see Starter/main.c. It is the starter there itself.
+    private static readonly bool IsInstalled = OperatingSystem.IsMacOS() && Folder == Path.Combine(Path.GetFullPath(Settings.Folder), "program");
     private static readonly string Previous = Path.Combine(Folder, ".previous");
 
     private readonly string id;
@@ -350,9 +353,11 @@ internal sealed class PeerUpdate : IDisposable
         {
             File.Delete(ready);
             RemovePrevious();
+            bool keepStarter = IsInstalled || await IsSignedAsync(Path.Combine(Folder, MacStarter)) && !await IsSignedAsync(Path.Combine(update, MacStarter));
             foreach (string source in Directory.GetFiles(update, "*", SearchOption.AllDirectories))
             {
                 string name = Path.GetRelativePath(update, source), file = Path.Combine(Folder, name), old = Path.Combine(Previous, name);
+                if (keepStarter && name.StartsWith(MacStarter + "/")) continue;
                 Directory.CreateDirectory(Path.GetDirectoryName(old)!);
                 Directory.CreateDirectory(Path.GetDirectoryName(file)!);
                 placed.Add(name);
@@ -381,11 +386,28 @@ internal sealed class PeerUpdate : IDisposable
         finally { started?.Dispose(); }
     }
 
+    /// <summary>
+    /// Whether a Mac application is signed with a certificate from Apple. macOS gives its permissions to that signature, so an
+    /// application without one, from a computer that has no certificate, must not take its place: the permissions would be lost.
+    /// </summary>
+    private static async Task<bool> IsSignedAsync(string application)
+    {
+        if (!OperatingSystem.IsMacOS() || !Directory.Exists(application)) return false;
+        try
+        {
+            using var check = Process.Start(new ProcessStartInfo("/usr/bin/codesign", ["--verify", "-R", "=anchor apple generic", application]) { RedirectStandardError = true })!;
+            await check.StandardError.ReadToEndAsync();
+            await check.WaitForExitAsync();
+            return check.ExitCode == 0;
+        }
+        catch (System.ComponentModel.Win32Exception) { return false; }
+    }
+
     /// <summary>Called once the window works: tells the old program, which waits for it, that it can go.</summary>
     public static void ReportStarted()
     {
         // The computer an update comes from sends only what is in the files, not that this one is a program.
-        string starter = Path.Combine(Folder, "MonitorSwitch.app/Contents/MacOS/MonitorSwitch");
+        string starter = Path.Combine(Folder, MacStarter, "Contents/MacOS/MonitorSwitch");
         try { if (OperatingSystem.IsMacOS() && File.Exists(starter)) File.SetUnixFileMode(starter, File.GetUnixFileMode(starter) | UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute); }
         catch (Exception) { /* a folder of somebody else */ }
         if (Environment.GetCommandLineArgs().Contains("--updated")) File.WriteAllText(Path.Combine(Settings.Folder, "update-ready"), "");

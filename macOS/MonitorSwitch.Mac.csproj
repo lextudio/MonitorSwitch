@@ -7,7 +7,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- The computers in a network tell each other this: raise it with every release. -->
-    <Version>1.4.2</Version>
+    <Version>1.4.3</Version>
     <ApplicationIcon>../MonitorSwitch.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
@@ -21,6 +21,10 @@
       <RecoveryFiles Include="SignalRecovery/bin/$(Configuration)/net10.0/SignalRecovery.dll;SignalRecovery/bin/$(Configuration)/net10.0/SignalRecovery.deps.json;SignalRecovery/bin/$(Configuration)/net10.0/SignalRecovery.runtimeconfig.json" />
     </ItemGroup>
     <Copy SourceFiles="@(RecoveryFiles)" DestinationFolder="$(OutDir)recovery-helper" />
+  </Target>
+  <!-- The Mac application compares it with the one it has inside. It is one of the files an update brings. -->
+  <Target Name="WriteVersion" AfterTargets="Build">
+    <WriteLinesToFile File="$(OutDir)version.txt" Lines="$(Version)" Overwrite="true" WriteOnlyWhenDifferent="true" />
   </Target>
   <!-- The Mac application, see Starter/main.c. MacSigner is a certificate in the keychain; "-" signs for this Mac only, and macOS
        then asks for the permissions again after every change of it. -->
