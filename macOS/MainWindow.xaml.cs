@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Windows;
@@ -19,7 +21,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         PlatformText.Text = $"MonitorSwitch {PeerUpdate.ThisVersion}  ·  {MachineName}";
         SourceInitialized += (_, _) => WindowsTray.Attach(this);
-        Loaded += async (_, _) => { MacWindowChrome.Apply(); await RefreshAsync(); StartPeers(); Started(); };
+        Loaded += async (_, _) => { MacWindowChrome.Apply(); await RefreshAsync(); StartPeers(); WatchDisplays(); Started(); };
         Closed += (_, _) => StopPeers();
     }
 
@@ -48,13 +50,16 @@ public partial class MainWindow : Window
         try
         {
             var found = await DisplayService.ListAsync();
-            displays.Clear(); displays.AddRange(found);
+            displays.RemoveAll(display => !display.IsRemote || found.Any(other => IsSame(other, display.PeerKey, display.SerialHash)));
+            displays.InsertRange(0, found);
             LearnOwnInputs();
-            LearnFromPeers();
+            foreach (var display in found) TakeOver(display, display.Read);
             selectedDisplay = displays.FirstOrDefault(d => d.Selector == previous) ?? displays.FirstOrDefault();
+            SyncDisplays();
+            LearnFromPeers();
             Render();
             peers?.Update();
-            Status.Text = displays.Count == 0 ? DisplayService.Problem ?? "没有找到显示器。请检查连接和 DDC/CI 设置。" : selectedDisplay!.Inputs != null ? "接口由显示器报告，可右键填写各接口所连的设备。" : "端口为常见输入代码，请按显示器的实际接口编辑。";
+            Status.Text = DisplayStatus();
         }
         catch (Exception ex) { Status.Text = ex.Message; }
         finally { busy = false; RefreshButton.IsEnabled = true; }
@@ -73,20 +78,6 @@ public partial class MainWindow : Window
         }
         RenderPeers();
         PageHost.Content = selectedDisplay == null ? new TextBlock { Text = "连接一台显示器开始使用", Foreground = Brush("#8B93A2"), FontSize = 18, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center } : CreateMonitorPage(selectedDisplay);
-    }
-
-    private async Task SwitchDeviceAsync(DisplayInfo display, InputEntry entry)
-    {
-        if (busy) return;
-        if (entry.Code == display.Current) { Status.Text = $"{InputName(entry.Code)} 已是当前输入。"; return; }
-        busy = true;
-        try
-        {
-            await DisplayService.SetInputAsync(display, entry.Code);
-            Status.Text = $"已发送切换到 {InputName(entry.Code)} 的指令；刷新可重新读取当前输入。";
-        }
-        catch (Exception ex) { Status.Text = ex.Message; }
-        finally { busy = false; }
     }
 
     private async Task ReleaseSignalAsync(DisplayInfo display)
@@ -181,7 +172,19 @@ internal sealed class DisplayInfo
     public string Selector { get; set; } = "";
     public string Manufacturer { get; set; } = "未知厂商";
     public string Edid { get; set; } = "未知";
+    /// <summary>The input it shows, as the computer in charge says.</summary>
     public int? Current { get; set; }
+    /// <summary>The input this computer has read itself.</summary>
+    public int? Read { get; set; }
+    /// <summary>This computer gets answers from the display, so it can switch it.</summary>
+    public bool CanControl { get; set; }
+    /// <summary>How many times in a row the display has not answered.</summary>
+    public int Missed { get; set; }
+    /// <summary>Known from another computer only: the hash of its serial number; null for a display of this computer.</summary>
+    public string? RemoteSerial { get; set; }
+    public bool IsRemote => RemoteSerial != null;
+    /// <summary>The others only have to compare serial numbers, not to read them.</summary>
+    public string SerialHash => RemoteSerial ?? (Serial.Length == 0 ? "" : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Serial)), 0, 8));
     /// <summary>The inputs the monitor says it has; null when nobody asked it.</summary>
     public List<int>? Inputs { get; set; }
     /// <summary>Maker and time of making from the EDID. The product number is left out: many displays have another one for each input.</summary>
@@ -278,6 +281,8 @@ internal sealed class Settings
     public Dictionary<string, List<InputEntry>> Displays { get; set; } = new();
     /// <summary>The input of this computer on each display, kept for the times the display shows another one.</summary>
     public Dictionary<string, int> OwnInputs { get; set; } = new();
+    /// <summary>The displays this computer has reached while they showed another one.</summary>
+    public HashSet<string> ControlsAway { get; set; } = new();
     public string PeerId { get; set; } = Guid.NewGuid().ToString();
     public bool FindPeers { get; set; } = true;
     /// <summary>Signs the updates this computer hands over.</summary>

@@ -38,10 +38,14 @@ internal sealed class Identity
     }
 }
 
+/// <param name="Sent">The display has got the command.</param>
+/// <param name="Problem">What went wrong, for the user; empty when the display shows the input.</param>
+internal sealed record SwitchResult(bool Sent, string Problem);
+
 /// <summary>
 /// Hands the program from one computer to another. The sender signs a list of its files with their hashes; the receiver checks it
 /// with the key of the pairing and asks only for the files it does not have. The program is the same for every system, except for
-/// the small starter, which each computer keeps.
+/// the small starter, which each computer keeps. Paired computers also ask each other here to switch a display.
 /// </summary>
 internal sealed class PeerUpdate : IDisposable
 {
@@ -49,6 +53,8 @@ internal sealed class PeerUpdate : IDisposable
     private sealed record PairOffer(string Id, string PublicKey, string Nonce);
     private sealed record PairProof(string PublicKey, string Proof);
     private sealed record Friends(string App, string For, Dictionary<string, string> Trusted);
+    private sealed record SwitchRequest(string App, string For, string Nonce, string Key, string Serial, int Input);
+    private sealed record SwitchAnswer(string App, string For, string Nonce, bool Sent, string Problem);
     private sealed record Manifest(string App, string Version, Dictionary<string, string> Files);
 
     private const int MaxFrame = 4 << 20;
@@ -64,6 +70,7 @@ internal sealed class PeerUpdate : IDisposable
     private readonly Action<string, string> paired;
     private readonly Action<string, Dictionary<string, string>> vouched;
     private readonly Action<string, Version> received;
+    private readonly Func<string, string, string, int, Task<SwitchResult>> switchInput;
     private readonly TcpListener listener;
     private readonly CancellationTokenSource stop = new();
     private readonly SemaphoreSlim receiving = new(1, 1), sending = new(2, 2), pairing = new(1, 1);
@@ -77,9 +84,10 @@ internal sealed class PeerUpdate : IDisposable
     /// <param name="paired">A computer, by id and key, has proved that its user knows the code. Called on any thread.</param>
     /// <param name="vouched">A paired computer names those it is paired with. Called on any thread.</param>
     /// <param name="received">A complete, checked update lies in the given folder. Called on any thread.</param>
-    public PeerUpdate(string id, Identity identity, Func<Dictionary<string, string>> trusted, Action<string, string> paired, Action<string, Dictionary<string, string>> vouched, Action<string, Version> received)
+    /// <param name="switchInput">A paired computer, by id, asks for an input of the display with this key and serial number. Called on any thread.</param>
+    public PeerUpdate(string id, Identity identity, Func<Dictionary<string, string>> trusted, Action<string, string> paired, Action<string, Dictionary<string, string>> vouched, Action<string, Version> received, Func<string, string, string, int, Task<SwitchResult>> switchInput)
     {
-        (this.id, this.identity, this.trusted, this.paired, this.vouched, this.received) = (id, identity, trusted, paired, vouched, received);
+        (this.id, this.identity, this.trusted, this.paired, this.vouched, this.received, this.switchInput) = (id, identity, trusted, paired, vouched, received, switchInput);
         listener = new TcpListener(IPAddress.Any, LanPeers.Port);
         try { listener.Start(4); }
         catch (SocketException)
@@ -157,6 +165,41 @@ internal sealed class PeerUpdate : IDisposable
 
     private const string FriendsApp = "MonitorSwitch friends"; // never the same as in a manifest: both are signed with one key
 
+    /// <summary>Asks a paired computer to switch a display. Fails when it cannot be reached or does not prove who it is.</summary>
+    public async Task<SwitchResult> SwitchAsync(Peer peer, string key, string serial, int input)
+    {
+        SwitchResult? result = null;
+        await ConnectAsync(peer, "switch", async stream =>
+        {
+            string nonce = Encoding.ASCII.GetString(await ReadFrameAsync(stream));
+            if (nonce.Length != 32) return;
+            byte[] request = JsonSerializer.SerializeToUtf8Bytes(new SwitchRequest(SwitchApp, peer.Id, nonce, key, serial, input));
+            await WriteFrameAsync(stream, request);
+            await WriteFrameAsync(stream, identity.Sign(request));
+            byte[] data = await ReadFrameAsync(stream), signature = await ReadFrameAsync(stream);
+            if (trusted().GetValueOrDefault(peer.Id) is not { } other || !Identity.Verify(other, data, signature)) return;
+            if (JsonSerializer.Deserialize<SwitchAnswer>(data) is { App: SwitchApp, Problem: not null } answer && answer.For == id && answer.Nonce == nonce) result = new SwitchResult(answer.Sent, answer.Problem);
+        });
+        return result ?? throw new InvalidDataException("没有得到可信的回答。");
+    }
+
+    private async Task AcceptSwitchAsync(Stream stream, string from)
+    {
+        if (trusted().GetValueOrDefault(from) is not { } key) return;
+        // Signed for this computer and with its own number, so a recorded request is worth nothing.
+        string nonce = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+        await WriteFrameAsync(stream, Encoding.ASCII.GetBytes(nonce));
+        byte[] data = await ReadFrameAsync(stream), signature = await ReadFrameAsync(stream);
+        if (!Identity.Verify(key, data, signature)) return;
+        if (JsonSerializer.Deserialize<SwitchRequest>(data) is not { App: SwitchApp, Key.Length: > 0, Serial: not null, Input: > 0 and < 256 } request || request.For != id || request.Nonce != nonce) return;
+        var result = await switchInput(from, request.Key, request.Serial, request.Input);
+        byte[] answer = JsonSerializer.SerializeToUtf8Bytes(new SwitchAnswer(SwitchApp, from, nonce, result.Sent, result.Problem));
+        await WriteFrameAsync(stream, answer);
+        await WriteFrameAsync(stream, identity.Sign(answer));
+    }
+
+    private const string SwitchApp = "MonitorSwitch switch"; // its own too, see above
+
     private static string NewCode() => RandomNumberGenerator.GetInt32(1_000_000).ToString("D6") + RandomNumberGenerator.GetInt32(1_000_000).ToString("D6");
     // Slow on purpose: who listens in the network cannot try all codes.
     private static byte[] Secret(string code, string nonce) => Rfc2898DeriveBytes.Pbkdf2(code, Encoding.ASCII.GetBytes(nonce), 300_000, HashAlgorithmName.SHA256, 32);
@@ -194,6 +237,7 @@ internal sealed class PeerUpdate : IDisposable
                         else if (hello is { App: "MonitorSwitch", Role: "offer", Id: not null }) await ReceiveAsync(stream, hello.Id);
                         else if (hello is { App: "MonitorSwitch", Role: "pair", Id: not null }) await AcceptPairingAsync(stream, hello.Id);
                         else if (hello is { App: "MonitorSwitch", Role: "friends", Id: not null }) await ShareFriendsAsync(stream, hello.Id);
+                        else if (hello is { App: "MonitorSwitch", Role: "switch", Id: not null }) await AcceptSwitchAsync(stream, hello.Id);
                     }
                     catch (Exception exception) { Trace.WriteLine("MonitorSwitch update: " + exception.Message); }
             });

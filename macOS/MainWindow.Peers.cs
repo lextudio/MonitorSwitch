@@ -29,7 +29,8 @@ public partial class MainWindow
                 settings.PrivateKey = identity.Export();
                 update = new PeerUpdate(settings.PeerId, identity, () => Dispatcher.Invoke(() => new Dictionary<string, string>(settings.Trusted)),
                     (id, key) => Dispatcher.Invoke(() => Paired(id, key)), (id, friends) => Dispatcher.BeginInvoke(() => Vouched(id, friends)),
-                    (folder, version) => Dispatcher.BeginInvoke(() => Install(folder, version)));
+                    (folder, version) => Dispatcher.BeginInvoke(() => Install(folder, version)),
+                    (id, key, serial, input) => Dispatcher.InvokeAsync(() => SwitchForPeerAsync(id, key, serial, input)).Task.Unwrap());
                 peers = new LanPeers(settings.PeerId, DescribeThisComputer, () => Dispatcher.BeginInvoke(PeersChanged));
             }
             catch (Exception ex) when (ex is SocketException or CryptographicException or FormatException)
@@ -62,22 +63,24 @@ public partial class MainWindow
         StopPeers();
         Save();
         StartPeers();
+        SyncDisplays();
         Render();
     }
 
-    internal static string MachineName => Environment.MachineName.Split('.')[0];
+    internal static string MachineName => (DisplayService.TestName ?? Environment.MachineName).Split('.')[0];
 
     private PeerMessage DescribeThisComputer() => new("MonitorSwitch", 1, settings.PeerId, MachineName, DisplayService.ThisSystem, DisplayService.ThisForm,
         PeerUpdate.ThisVersion.ToString(), identity!.PublicKey, update!.ListenPort, false,
         displays.Where(display => display.PeerKey.Length > 0 && display.OwnInput.HasValue)
-            .Select(display => new PeerDisplay(display.PeerKey, Hash(display.Serial), display.OwnInput!.Value, display.OwnInputSure)).ToList());
-
-    // The others only have to compare serial numbers, not to read them.
-    private static string Hash(string serial) => serial.Length == 0 ? "" : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(serial)), 0, 8);
+            .Select(display => new PeerDisplay(display.PeerKey, display.SerialHash, display.OwnInput!.Value, display.OwnInputSure)).ToList(),
+        displays.Where(display => display.PeerKey.Length > 0).Select(OwnControl).OfType<PeerControl>().ToList());
 
     private void PeersChanged()
     {
         if (peers == null) return;
+        int before = displays.Count;
+        SyncDisplays();
+        if (displays.Count != before && !busy) Status.Text = DisplayStatus();
         if (LearnFromPeers()) { Save(); peers.Update(); }
         Render();
         LookForUpdates();
@@ -101,7 +104,7 @@ public partial class MainWindow
         foreach (var peer in peers?.Peers ?? new List<Peer>())
         foreach (var display in displays)
         {
-            if (peer.Displays.FirstOrDefault(other => IsSame(display, other)) is not { } place) continue;
+            if (peer.Displays.FirstOrDefault(other => IsSame(display, other.Key, other.Serial)) is not { } place) continue;
             if (place.Input == display.OwnInput)
             {
                 // Two computers cannot use one input: the one that is sure has it.
@@ -125,8 +128,8 @@ public partial class MainWindow
         return changed;
     }
 
-    private static bool IsSame(DisplayInfo display, PeerDisplay other)
-        => display.PeerKey.Length > 0 && display.PeerKey == other.Key && (display.Serial.Length == 0 || other.Serial.Length == 0 || Hash(display.Serial) == other.Serial);
+    private static bool IsSame(DisplayInfo display, string key, string serial)
+        => display.PeerKey.Length > 0 && display.PeerKey == key && (display.SerialHash.Length == 0 || serial.Length == 0 || display.SerialHash == serial);
 
     private bool IsOnline(string? id) => id != null && peers?.Peers.Any(peer => peer.Id == id && peer.Online) == true;
     private bool IsPaired(Peer peer) => settings.Trusted.ContainsKey(peer.Id);
@@ -218,7 +221,8 @@ public partial class MainWindow
         Save();
         tried.Clear();
         shared.Clear();
-        RenderPeers();
+        SyncDisplays();
+        Render();
     }
 
     private void Pair(Peer peer)
@@ -228,12 +232,12 @@ public partial class MainWindow
         var (dialog, panel) = NewDialog(isPaired ? peer.Name : $"与 {peer.Name} 配对");
         if (isPaired)
         {
-            panel.Children.Add(Note($"已互相配对。任何一台有新版，另一台都会自动更新并重启。取消后，这台不再接收 {peer.Name} 的更新。"));
+            panel.Children.Add(Note($"已互相配对。两台可以互相请对方切换显示器；任何一台有新版，另一台都会自动更新并重启。取消后，这台不再接收 {peer.Name} 的请求和更新。"));
             AddDialogButtons(dialog, panel, "取消配对", () => { settings.Trusted.Remove(peer.Id); settings.Unpaired.Add(peer.Id); TrustChanged(); return true; });
             dialog.ShowDialog();
             return;
         }
-        panel.Children.Add(Note("只要在其中一台输入另一台的配对码，两台就互相配对，它们各自配对过的电脑也会自动加入。以后任何一台有新版，其他的都会自动更新并重启。"));
+        panel.Children.Add(Note("只要在其中一台输入另一台的配对码，两台就互相配对，它们各自配对过的电脑也会自动加入。以后它们可以互相请对方切换显示器；任何一台有新版，其他的都会自动更新并重启。"));
         panel.Children.Add(Caption($"输入 {peer.Name} 的配对码（在那台的列表里点击 {MachineName} 就能看到）"));
         var code = Box("");
         panel.Children.Add(code);
@@ -268,7 +272,7 @@ public partial class MainWindow
         var online = peers?.Peers.Where(peer => peer.Online).ToList() ?? new List<Peer>();
         foreach (var peer in online)
         {
-            bool shares = displays.Any(display => peer.Displays.Any(other => IsSame(display, other)));
+            bool shares = displays.Any(display => peer.Displays.Any(other => IsSame(display, other.Key, other.Serial)));
             var text = new StackPanel();
             var name = new DockPanel();
             name.Children.Add(new System.Windows.Shapes.Ellipse { Width = 7, Height = 7, Fill = Brush("#4FAE74"), Margin = new Thickness(0, 1, 8, 0), VerticalAlignment = VerticalAlignment.Center });

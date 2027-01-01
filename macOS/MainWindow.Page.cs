@@ -28,7 +28,7 @@ public partial class MainWindow
         var active = entries.FirstOrDefault(entry => entry.Code == display.Current);
         var panel = new StackPanel();
         panel.Children.Add(new TextBlock { Text = display.Name, FontSize = 29, FontWeight = FontWeights.SemiBold, Foreground = Brush("#242938"), TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = display.Selector });
-        panel.Children.Add(new TextBlock { Text = Maker(display.Manufacturer) + (active != null ? $"  ·  正在显示 {DeviceAt(display, active).Name}" : ""), FontSize = 13, Foreground = Brush("#6F7888"), Margin = new Thickness(1, 4, 0, 20) });
+        panel.Children.Add(new TextBlock { Text = Maker(display.Manufacturer) + (active != null ? $"  ·  正在显示 {DeviceAt(display, active).Name}" : "") + (ControllersOf(display).FirstOrDefault() is { } controller ? $"  ·  由 {controller.Name} 切换" : "  ·  没有能切换它的电脑"), FontSize = 13, Foreground = Brush("#6F7888"), Margin = new Thickness(1, 4, 0, 20) });
 
         var toolbar = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
         var add = new Button { Content = "+  添加接口", Padding = new Thickness(12, 7, 12, 7), Background = Brush("#E9EDF5"), Foreground = Brush("#4D668D"), HorizontalAlignment = HorizontalAlignment.Right };

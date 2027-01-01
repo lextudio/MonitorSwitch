@@ -46,6 +46,17 @@ public static class Ddc
         return result;
     }
 
+    /// <summary>The input the monitor with this <see cref="MonitorInfo.Id"/> shows now; null when it does not answer.</summary>
+    public static uint? ReadInput(string monitorId)
+    {
+        uint? result = null;
+        ForEachMonitor((index, id, monitor) =>
+        {
+            if (id == monitorId && GetVCPFeatureAndVCPFeatureReply(monitor.Handle, InputSource, IntPtr.Zero, out uint current, out _) && (current & 0xFF) != 0) result = current & 0xFF;
+        });
+        return result;
+    }
+
     /// <summary>Asks the monitor with this index to show another input. False when it refuses the command.</summary>
     public static bool SetInput(int monitorIndex, uint input) => SetInput((index, _) => index == monitorIndex, input);
 

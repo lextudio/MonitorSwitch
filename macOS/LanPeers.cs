@@ -8,14 +8,17 @@ namespace MonitorSwitch.Mac;
 /// <summary>Where a computer is connected to a display. <see cref="Key"/> and <see cref="Serial"/> name the display the same way on every system.</summary>
 internal sealed record PeerDisplay(string Key, string Serial, int Input, bool Sure);
 
-/// <summary>What a computer tells the others in its network.</summary>
-internal sealed record PeerMessage(string App, int Version, string Id, string Name, string System, string Form, string AppVersion, string PublicKey, int UpdatePort, bool Reply, List<PeerDisplay> Displays);
+/// <summary>A display a computer can switch, and what it shows. <see cref="Away"/>: also while it shows another computer.</summary>
+internal sealed record PeerControl(string Key, string Serial, string Name, string Maker, int Current, List<int>? Inputs, bool Away);
 
-internal sealed record Peer(string Id, string Name, string System, string Form, Version AppVersion, string PublicKey, IPAddress Address, int UpdatePort, List<PeerDisplay> Displays, bool Online);
+/// <summary>What a computer tells the others in its network.</summary>
+internal sealed record PeerMessage(string App, int Version, string Id, string Name, string System, string Form, string AppVersion, string PublicKey, int UpdatePort, bool Reply, List<PeerDisplay> Displays, List<PeerControl>? Controls = null);
+
+internal sealed record Peer(string Id, string Name, string System, string Form, Version AppVersion, string PublicKey, IPAddress Address, int UpdatePort, List<PeerDisplay> Displays, List<PeerControl> Controls, bool Online);
 
 /// <summary>
 /// Finds the other computers that run MonitorSwitch in the local network, by UDP multicast. Nothing proves who sent a message, so
-/// messages only name devices: none of them can switch a display or change the program. An update needs a pairing, see <see cref="PeerUpdate"/>.
+/// messages only tell: none of them can switch a display or change the program. Both need a pairing, see <see cref="PeerUpdate"/>.
 /// </summary>
 internal sealed class LanPeers : IDisposable
 {
@@ -31,6 +34,7 @@ internal sealed class LanPeers : IDisposable
     private readonly Socket socket;
     private readonly CancellationTokenSource stop = new();
     private readonly Dictionary<string, (PeerMessage Message, IPAddress Address, DateTime Seen)> peers = new();
+    private readonly SemaphoreSlim wake = new(0);
     private volatile byte[] announcement = Array.Empty<byte>(), reply = Array.Empty<byte>();
     private string lastOnline = "";
 
@@ -57,16 +61,18 @@ internal sealed class LanPeers : IDisposable
         get
         {
             lock (peers)
-                return peers.Values.Select(peer => new Peer(peer.Message.Id, peer.Message.Name, peer.Message.System, peer.Message.Form, Version.Parse(peer.Message.AppVersion), peer.Message.PublicKey, peer.Address, peer.Message.UpdatePort, peer.Message.Displays, DateTime.UtcNow - peer.Seen < Lifetime))
+                return peers.Values.Select(peer => new Peer(peer.Message.Id, peer.Message.Name, peer.Message.System, peer.Message.Form, Version.Parse(peer.Message.AppVersion), peer.Message.PublicKey, peer.Address, peer.Message.UpdatePort, peer.Message.Displays, peer.Message.Controls!, DateTime.UtcNow - peer.Seen < Lifetime))
                     .OrderBy(peer => peer.Name, StringComparer.OrdinalIgnoreCase).ToList();
         }
     }
 
     /// <summary>Takes over what this computer has found out about its displays; the next announcement says it.</summary>
-    public void Update()
+    /// <param name="now">Announce it at once.</param>
+    public void Update(bool now = false)
     {
         var message = describe();
         (announcement, reply) = (JsonSerializer.SerializeToUtf8Bytes(message), JsonSerializer.SerializeToUtf8Bytes(message with { Reply = true }));
+        if (now) wake.Release();
     }
 
     private async Task AnnounceAsync()
@@ -88,7 +94,7 @@ internal sealed class LanPeers : IDisposable
                 catch (ObjectDisposedException) { return; }
             }
             NotifyWhenOnlineChanged();
-            try { await Task.Delay(Interval, stop.Token); } catch (OperationCanceledException) { return; }
+            try { await wake.WaitAsync(Interval, stop.Token); } catch (OperationCanceledException) { return; }
         }
     }
 
@@ -125,7 +131,8 @@ internal sealed class LanPeers : IDisposable
         if (Interlocked.Exchange(ref lastOnline, online) != online) changed();
     }
 
-    private static bool Same(PeerMessage a, PeerMessage b) => a.Name == b.Name && a.System == b.System && a.Form == b.Form && a.AppVersion == b.AppVersion && a.PublicKey == b.PublicKey && a.UpdatePort == b.UpdatePort && a.Displays.SequenceEqual(b.Displays);
+    private static bool Same(PeerMessage a, PeerMessage b) => a.Name == b.Name && a.System == b.System && a.Form == b.Form && a.AppVersion == b.AppVersion && a.PublicKey == b.PublicKey && a.UpdatePort == b.UpdatePort && a.Displays.SequenceEqual(b.Displays)
+        && JsonSerializer.Serialize(a.Controls) == JsonSerializer.Serialize(b.Controls);
 
     // Anybody in the network can send here, so nothing is taken as it comes.
     private static PeerMessage? Read(ReadOnlySpan<byte> data)
@@ -145,6 +152,9 @@ internal sealed class LanPeers : IDisposable
             Form = message.Form is DeviceArt.Laptop or DeviceArt.Mini or DeviceArt.Tower or DeviceArt.AllInOne ? message.Form : "",
             Displays = message.Displays.Where(display => display is { Key.Length: > 0, Input: > 0 and < 256 }).Take(MaxDisplays)
                 .Select(display => display with { Key = Text(display.Key, 40), Serial = Text(display.Serial, 40) }).ToList(),
+            // Versions before 1.3 do not say it.
+            Controls = (message.Controls ?? []).Where(control => control is { Key.Length: > 0, Current: > 0 and < 256 }).Take(MaxDisplays)
+                .Select(control => control with { Key = Text(control.Key, 40), Serial = Text(control.Serial, 40), Name = Text(control.Name, 40), Maker = Text(control.Maker, 40), Inputs = control.Inputs?.Where(input => input is > 0 and < 256).Distinct().Take(MaxDisplays).ToList() }).ToList(),
         };
     }
 

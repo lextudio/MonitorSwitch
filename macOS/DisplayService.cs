@@ -17,11 +17,24 @@ internal static class DisplayService
     public static string? Problem { get; private set; }
 
     // Talking DDC/CI takes up to some seconds, so it never runs on the UI thread.
-    public static Task<List<DisplayInfo>> ListAsync() => OperatingSystem.IsWindows() ? Task.Run(ListWindows) : ListMacAsync();
+    public static Task<List<DisplayInfo>> ListAsync() => TestDisplay.File != null ? Task.FromResult(TestDisplay.List()) : OperatingSystem.IsWindows() ? Task.Run(ListWindows) : ListMacAsync();
+
+    /// <summary>The name of this computer in a test; null otherwise.</summary>
+    public static string? TestName => TestDisplay.Name;
+
+    /// <summary>The input a display shows now; null when it does not answer.</summary>
+    public static async Task<int?> ReadInputAsync(DisplayInfo display)
+    {
+        if (TestDisplay.File != null) return TestDisplay.Read();
+        if (OperatingSystem.IsWindows()) return (int?)await Task.Run(() => Ddc.ReadInput(display.Selector));
+        try { return int.TryParse((await M1Ddc.RunAsync("display", display.Selector, "get", "input")).Trim(), out int value) && value is > 0 and < 256 ? value : null; }
+        catch (Exception) { return null; } // Some monitors do not support input readback.
+    }
 
     public static async Task SetInputAsync(DisplayInfo display, int input)
     {
-        if (!OperatingSystem.IsWindows())
+        if (TestDisplay.File != null) TestDisplay.Set(input);
+        else if (!OperatingSystem.IsWindows())
             await M1Ddc.RunAsync("display", display.Selector, "set", "input", input.ToString());
         else if (!await Task.Run(() => Ddc.SetInput(display.Selector, (uint)input)))
             throw new InvalidOperationException("显示器没有接受指令。请检查连接和 DDC/CI 设置。");
@@ -35,7 +48,8 @@ internal static class DisplayService
             Name = monitor.Name,
             Selector = monitor.Id,
             Manufacturer = Manufacturer(monitor.Id),
-            Current = (int)monitor.Current,
+            Read = (int)monitor.Current,
+            CanControl = true,
             Inputs = monitor.Inputs.Select(input => (int)input).ToList(),
         };
         if (WindowsDisplay.Edid(monitor.Id) is { } edid)
@@ -46,8 +60,8 @@ internal static class DisplayService
         // The display can be showing another computer. The cable says where this one is, unless an adapter changes the plug:
         // it is sure only when both agree.
         var cable = display.Inputs.Intersect(WindowsDisplay.InputsOfCable(monitor.Id)).ToList();
-        display.OwnInput = cable.Count == 0 || cable.Contains(display.Current.Value) ? display.Current : cable.Count == 1 ? cable[0] : null;
-        display.OwnInputSure = cable.Count == 1 && cable[0] == display.Current;
+        display.OwnInput = cable.Count == 0 || cable.Contains(display.Read.Value) ? display.Read : cable.Count == 1 ? cable[0] : null;
+        display.OwnInputSure = cable.Count == 1 && cable[0] == display.Read;
         return display;
     }).ToList();
 
@@ -80,12 +94,8 @@ internal static class DisplayService
         catch (Exception e) { Problem = e.Message; return new List<DisplayInfo>(); }
         foreach (var display in found)
         {
-            try
-            {
-                string current = (await M1Ddc.RunAsync("display", display.Selector, "get", "input")).Trim();
-                if (int.TryParse(current, out int value)) display.Current = display.OwnInput = value;
-            }
-            catch (Exception) { /* Some monitors do not support input readback. */ }
+            display.Read = display.OwnInput = await ReadInputAsync(display);
+            display.CanControl = display.Read != null;
         }
         return found;
     }
