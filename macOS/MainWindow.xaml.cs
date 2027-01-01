@@ -21,7 +21,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         PlatformText.Text = $"MonitorSwitch {PeerUpdate.ThisVersion}  ·  {MachineName}";
         SourceInitialized += (_, _) => WindowsTray.Attach(this);
-        Loaded += async (_, _) => { MacWindowChrome.Apply(); await RefreshAsync(); StartPeers(); WatchDisplays(); Started(); };
+        Loaded += async (_, _) => { MacWindowChrome.Apply(); await RefreshAsync(); StartPeers(); WatchDisplays(); StartTablets(); Started(); };
         Closed += (_, _) => StopPeers();
     }
 
@@ -38,7 +38,6 @@ public partial class MainWindow : Window
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await RefreshAsync();
 
     private readonly List<DisplayInfo> displays = new();
-    private DisplayInfo? selectedDisplay;
     private static Brush Brush(string value) => (Brush)new BrushConverter().ConvertFromString(value)!;
 
     private async Task RefreshAsync()
@@ -46,7 +45,6 @@ public partial class MainWindow : Window
         if (busy) return;
         busy = true;
         RefreshButton.IsEnabled = false;
-        string? previous = selectedDisplay?.Selector;
         try
         {
             var found = await DisplayService.ListAsync();
@@ -54,7 +52,6 @@ public partial class MainWindow : Window
             displays.InsertRange(0, found);
             LearnOwnInputs(displays);
             foreach (var display in found) TakeOver(display, display.Read);
-            selectedDisplay = displays.FirstOrDefault(d => d.Selector == previous) ?? displays.FirstOrDefault();
             SyncDisplays();
             LearnFromPeers();
             Render();
@@ -67,17 +64,8 @@ public partial class MainWindow : Window
 
     private void Render()
     {
-        MonitorList.Children.Clear();
-        foreach (var display in displays)
-        {
-            bool selected = display == selectedDisplay;
-            var button = new Button { Content = "▣   " + display.Name, Padding = new Thickness(11, 10, 8, 10), Margin = new Thickness(0, 0, 0, 4), HorizontalContentAlignment = HorizontalAlignment.Left,
-                Background = Brush(selected ? "#DCE4F6" : "#F5F6F9"), Foreground = Brush(selected ? "#315C9F" : "#4E5665"), BorderThickness = new Thickness(0), FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal };
-            button.Click += (_, _) => { selectedDisplay = display; Render(); };
-            MonitorList.Children.Add(button);
-        }
         RenderPeers();
-        PageHost.Content = selectedDisplay == null ? new TextBlock { Text = "连接一台显示器开始使用", Foreground = Brush("#8B93A2"), FontSize = 18, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center } : CreateMonitorPage(selectedDisplay);
+        PageHost.Content = displays.Count + AllTablets().Count > 0 ? CreateSpace() : new TextBlock { Text = "连接一台显示器开始使用", Foreground = Brush("#8B93A2"), FontSize = 18, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
     }
 
     private async Task ReleaseSignalAsync(DisplayInfo display)
@@ -275,14 +263,21 @@ internal sealed class InputEntry
 
 internal sealed class Settings
 {
+#if DEBUG
+    private const string UsualFolder = "MonitorSwitch-Debug"; // not the identity and pairings of the program in use, see LanPeers
+#else
+    private const string UsualFolder = "MonitorSwitch";
+#endif
     /// <summary>MONITORSWITCH_DATA gives a second copy on one computer its own folder, for tests.</summary>
-    public static readonly string Folder = Environment.GetEnvironmentVariable("MONITORSWITCH_DATA") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MonitorSwitch");
+    public static readonly string Folder = Environment.GetEnvironmentVariable("MONITORSWITCH_DATA") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), UsualFolder);
     private static readonly string FileName = Path.Combine(Folder, OperatingSystem.IsWindows() ? "windows-settings.json" : "macos-settings.json");
     public Dictionary<string, List<InputEntry>> Displays { get; set; } = new();
     /// <summary>The input of this computer on each display, kept for the times the display shows another one.</summary>
     public Dictionary<string, int> OwnInputs { get; set; } = new();
     /// <summary>The displays this computer has reached while they showed another one.</summary>
     public HashSet<string> ControlsAway { get; set; } = new();
+    /// <summary>The tablet this computer uses as a screen, to go on with it after a restart.</summary>
+    public string? TabletInUse { get; set; }
     public string PeerId { get; set; } = Guid.NewGuid().ToString();
     public bool FindPeers { get; set; } = true;
     /// <summary>Signs the updates this computer hands over.</summary>

@@ -1,8 +1,8 @@
 # MonitorSwitch
 
-Switches a monitor that several computers share to another input (HDMI, DisplayPort, …), without touching the monitor's buttons. It runs on Windows and macOS. The window is in Chinese.
+Switches a monitor that several computers share to another input (HDMI, DisplayPort, …), without touching the monitor's buttons. It runs on Windows and macOS. A Mac can also use an iPad as one more screen, and the computers hand it to each other like a monitor. The window is in Chinese.
 
-It draws each display with its inputs and the computers on them. Click a computer to show it, right click to edit or remove it. Computers in the same local network that run MonitorSwitch find each other and fill in their names and systems by themselves.
+One picture has all screens and all computers. The wires of each screen have its color, and the one in use is thick. Click a wire, or the label at its end, to switch that screen only; click a computer to give it every screen it is connected to. Right click a label to edit or remove it, and a display to add an input. Computers in the same local network that run MonitorSwitch find each other and fill in their names and systems by themselves.
 
 ## Install
 
@@ -10,11 +10,11 @@ It draws each display with its inputs and the computers on them. Click a compute
 2. Download the zip from [Releases](https://github.com/lextudio/MonitorSwitch/releases) and unpack it to a folder of your own, where the program may change its files. It is the same zip for every system.
 3. Start it:
    - **Windows:** `MonitorSwitch.Mac.exe`
-   - **macOS (Apple Silicon):** `dotnet MonitorSwitch.Mac.dll`. Only a Mac that has to switch a display by itself needs `brew install m1ddc`, see below.
+   - **macOS (Apple Silicon):** open `MonitorSwitch.app` and leave it in the folder with the other files. `dotnet MonitorSwitch.Mac.dll` works too, but then macOS gives the permissions to the program you started it from. Only a Mac that has to switch a display by itself needs `brew install m1ddc`, see below.
 
 DDC/CI has to be supported by the monitor and turned on in its own menu.
 
-Version 1.3.0 was tested on Windows, with several copies of the program that played the other computers. On Macs, finding the other computers, pairing and updates have worked since 1.2.0. Switching a monitor by a Mac itself has not been tested yet.
+Version 1.3.0 was tested on Windows, with several copies of the program that played the other computers. On Macs, finding the other computers, pairing and updates have worked since 1.2.0. Switching a monitor by a Mac itself has not been tested yet. In 1.4.0 an iPad was used as the screen of one Mac; handing it from Mac to Mac was tested with a program that plays the iPad, see `tests/FakeTablet`.
 
 ## Good to know
 
@@ -29,15 +29,28 @@ Of the paired computers that can reach a display, one is in charge of it; the li
 
 If no computer that is on can reach the display, only the monitor's own buttons help.
 
+## An iPad as a screen
+
+A Mac finds the iPads in the local network that run the [OpenDisplay](https://github.com/peetzweg/opendisplay) app, and draws them next to the displays. MonitorSwitch talks to that app itself, with its public protocol; OpenDisplay on the Mac is not needed, and should be closed as both want the iPad.
+
+- macOS asks for the permission to record the screen. MonitorSwitch records only the screen it makes for the iPad, and sends it straight to the iPad, **not encrypted**. macOS may want to restart the program after you allow it.
+- Place the new screen in `System Settings › Displays`. It is gone when you choose `断开` (right click the iPad) or end the program, and comes back by itself after a restart when it was still in use.
+- Touch and sound are not supported. Windows computers can move the iPad between Macs, but cannot use it themselves yet.
+- To move the iPad, the new Mac connects first and the old one then hands it over. When that fails, the iPad stays where it is.
+- An iPad keeps its place for a computer that has gone without giving it back, such as one with OpenDisplay. Then choose `Grant` in `Settings & Help › Playback` on the iPad, or close its app and open it again.
+
+The virtual screen uses a part of macOS that Apple does not document, so a later macOS can break it.
+
 ## The local network
 
 While `局域网发现` is on, the computer announces itself every 10 seconds by UDP multicast (239.255.77.83, port 47823, this network only). Everybody in the network can read what it says:
 
 - the name, system and kind of the computer, and its MonitorSwitch version
 - for each display: name, maker, week and year of manufacture, a hash of the serial number, its inputs, the one it shows and the one this computer uses
+- for each iPad it finds: its id, name and size, and whether it shows this computer
 - a random id, the public key and the port for updates
 
-Nothing proves who sent such a message, so it can only fill the picture. To switch a display, a paired computer has to sign its request for this computer and this one time. Turn `局域网发现` off to send and receive nothing.
+Nothing proves who sent such a message, so it can only fill the picture. To switch a display or an iPad, a paired computer has to sign its request for this computer and this one time. Turn `局域网发现` off to send and receive nothing.
 
 ### Pairing, and updates from computer to computer
 
@@ -50,7 +63,7 @@ Pairings spread: when A is paired with B, and B with C, then A and C are paired 
 
 From then on every computer takes newer versions by itself and restarts. It asks only for the files that differ, checks the signature of the paired computer and the hash of every file, and goes back to the old version when the new one does not start. Windows and macOS use the same files, except for the small Windows starter, which is never replaced. Updates are signed but not encrypted.
 
-Pair only computers you trust: every paired computer, and every computer paired with it, can switch the displays of this one and install a program on it.
+Pair only computers you trust: every paired computer, and every computer paired with it, can switch the displays of this one, make it show a screen on an iPad, and install a program on it.
 
 ## Build
 
@@ -59,6 +72,10 @@ dotnet build macOS/MonitorSwitch.Mac.csproj -c Release
 ```
 
 OpenAvalon, which brings WPF to macOS, is a preview dependency and comes from NuGet. Raise `Version` in the project file with every release, or the other computers see no update.
+
+On a Mac this also makes `MonitorSwitch.app`. Add `-p:MacSigner="<certificate>"` to sign it with a certificate of your keychain: without one, macOS asks for the permissions again after every change of it.
+
+A debug build has its own settings and port, so that the computers in use never take it for an update. `tests/FakeTablet` plays an iPad for it, see the variables in `macOS/Tablets/TestTablet.cs`.
 
 `macOS/SignalRecovery` is an experimental recovery-helper prototype. It is not used by the app and has not been tested with a real display interruption. It uses a private macOS API, and display restoration is not guaranteed.
 
@@ -75,13 +92,15 @@ The project in the root folder is an older tool with a tray menu only, for a mon
 
 1. 安装 [.NET 10 运行时](https://dotnet.microsoft.com/download/dotnet/10.0)。
 2. 从 [Releases](https://github.com/lextudio/MonitorSwitch/releases) 下载 zip，解压到自己的文件夹。
-3. Windows 运行 `MonitorSwitch.Mac.exe`；Mac（Apple 芯片）运行 `dotnet MonitorSwitch.Mac.dll`。只有要由 Mac 自己切换显示器时，才需要 `brew install m1ddc`。
+3. Windows 运行 `MonitorSwitch.Mac.exe`；Mac（Apple 芯片）打开 `MonitorSwitch.app`（要和其他文件留在同一个文件夹里）。只有要由 Mac 自己切换显示器时，才需要 `brew install m1ddc`。
 
-- 点击图里的电脑切换画面，右键编辑或删除。显示器要支持并打开 DDC/CI。
+- 所有屏幕和电脑画在一张图里，每块屏幕的连线一种颜色，正在用的加粗。点连线或它下端的接口，只切那一块屏幕；点电脑，把它连着的屏幕都切给它。右键编辑或删除。
+- iPad 装上 OpenDisplay 的 App 并打开，就能当 Mac 的扩展屏，也能在几台 Mac 之间切换。Mac 上不需要 OpenDisplay。第一次要允许录屏；画面在局域网里直接传给 iPad，没有加密。还不支持触控和声音，Windows 电脑暂时也不能用 iPad 当屏幕。
+- 显示器要支持并打开 DDC/CI。
 - 每台显示器由一台电脑负责切换，显示器名称下面会写明是哪台。其他配对过的电脑请它切换并同步状态，不接这台显示器也行。负责的电脑关机或控制不了时，自动换下一台。
 - 同一局域网里运行 MonitorSwitch 的电脑会互相发现，自动填好机器名和系统。可以用“局域网发现”关掉。
 - 在一台上输入另一台的配对码，两台就互相配对；A 和 B、B 和 C 配对后，A 和 C 也自动配对。一台更新了，其他的直接从它那里取新版，自动更新并重启。只和你信任的电脑配对。
-- 1.3.0 在 Windows 上测试过，其他电脑由同一台上的几份程序扮演。Mac 上的发现、配对和自动更新从 1.2.0 起实际用过；由 Mac 自己切换显示器还没有测试过。
+- 1.3.0 在 Windows 上测试过，其他电脑由同一台上的几份程序扮演。Mac 上的发现、配对和自动更新从 1.2.0 起实际用过；由 Mac 自己切换显示器还没有测试过。1.4.0 用真 iPad 在一台 Mac 上测试过；几台 Mac 之间移交只用模拟的 iPad 测试过。
 
 ## License
 

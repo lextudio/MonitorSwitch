@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key><string>com.lextudio.monitorswitch</string>
+    <key>CFBundleName</key><string>MonitorSwitch</string>
+    <key>CFBundleExecutable</key><string>MonitorSwitch</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>1.0</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>LSMinimumSystemVersion</key><string>14.0</string>
+    <!-- The window belongs to the program it starts, which has its own place in the Dock. -->
+    <key>LSUIElement</key><true/>
+    <key>NSLocalNetworkUsageDescription</key><string>MonitorSwitch 在局域网里查找其他电脑和平板。</string>
+    <key>NSBonjourServices</key><array><string>_opensidecar._tcp</string></array>
+</dict>
+</plist>

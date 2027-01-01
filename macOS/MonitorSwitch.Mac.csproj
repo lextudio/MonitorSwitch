@@ -4,9 +4,10 @@
     <TargetFramework>net10.0</TargetFramework>
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- The computers in a network tell each other this: raise it with every release. -->
-    <Version>1.3.1</Version>
+    <Version>1.4.0</Version>
     <ApplicationIcon>../MonitorSwitch.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
@@ -20,5 +21,17 @@
       <RecoveryFiles Include="SignalRecovery/bin/$(Configuration)/net10.0/SignalRecovery.dll;SignalRecovery/bin/$(Configuration)/net10.0/SignalRecovery.deps.json;SignalRecovery/bin/$(Configuration)/net10.0/SignalRecovery.runtimeconfig.json" />
     </ItemGroup>
     <Copy SourceFiles="@(RecoveryFiles)" DestinationFolder="$(OutDir)recovery-helper" />
+  </Target>
+  <!-- The Mac application, see Starter/main.c. MacSigner is a certificate in the keychain; "-" signs for this Mac only, and macOS
+       then asks for the permissions again after every change of it. -->
+  <PropertyGroup>
+    <MacSigner Condition="'$(MacSigner)' == ''">-</MacSigner>
+  </PropertyGroup>
+  <Target Name="BuildStarter" AfterTargets="Build" Condition="$([MSBuild]::IsOSPlatform('OSX'))" Inputs="Starter/main.c;Starter/Info.plist;$(MSBuildProjectFile)" Outputs="$(OutDir)MonitorSwitch.app/Contents/MacOS/MonitorSwitch">
+    <RemoveDir Directories="$(OutDir)MonitorSwitch.app" />
+    <MakeDir Directories="$(OutDir)MonitorSwitch.app/Contents/MacOS" />
+    <Copy SourceFiles="Starter/Info.plist" DestinationFolder="$(OutDir)MonitorSwitch.app/Contents/" />
+    <Exec Command="clang -Wall -Wextra -Werror -O2 -arch arm64 -mmacosx-version-min=14.0 -framework CoreFoundation Starter/main.c -o &quot;$(OutDir)MonitorSwitch.app/Contents/MacOS/MonitorSwitch&quot;" />
+    <Exec Command="codesign --force --options runtime --sign &quot;$(MacSigner)&quot; &quot;$(OutDir)MonitorSwitch.app&quot;" />
   </Target>
 </Project>

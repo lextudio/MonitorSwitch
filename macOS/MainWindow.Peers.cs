@@ -30,7 +30,8 @@ public partial class MainWindow
                 update = new PeerUpdate(settings.PeerId, identity, () => Dispatcher.Invoke(() => new Dictionary<string, string>(settings.Trusted)),
                     (id, key) => Dispatcher.Invoke(() => Paired(id, key)), (id, friends) => Dispatcher.BeginInvoke(() => Vouched(id, friends)),
                     (folder, version) => Dispatcher.BeginInvoke(() => Install(folder, version)),
-                    (id, key, serial, input) => Dispatcher.InvokeAsync(() => SwitchForPeerAsync(id, key, serial, input)).Task.Unwrap());
+                    (id, key, serial, input) => Dispatcher.InvokeAsync(() => SwitchForPeerAsync(id, key, serial, input)).Task.Unwrap(),
+                    (id, action, tablet, to) => Dispatcher.InvokeAsync(() => TabletForPeerAsync(id, action, tablet, to)).Task.Unwrap());
                 peers = new LanPeers(settings.PeerId, DescribeThisComputer, () => Dispatcher.BeginInvoke(PeersChanged));
             }
             catch (Exception ex) when (ex is SocketException or CryptographicException or FormatException)
@@ -73,7 +74,8 @@ public partial class MainWindow
         PeerUpdate.ThisVersion.ToString(), identity!.PublicKey, update!.ListenPort, false,
         displays.Where(display => display.PeerKey.Length > 0 && display.OwnInput.HasValue)
             .Select(display => new PeerDisplay(display.PeerKey, display.SerialHash, display.OwnInput!.Value, display.OwnInputSure)).ToList(),
-        displays.Where(display => display.PeerKey.Length > 0).Select(OwnControl).OfType<PeerControl>().ToList());
+        displays.Where(display => display.PeerKey.Length > 0).Select(OwnControl).OfType<PeerControl>().ToList(),
+        tablets.Select(tablet => new PeerTablet(tablet.Id, tablet.Name, SessionOf(tablet)?.State == TabletState.Showing, SessionOf(tablet)?.Panel?.Width ?? 0, SessionOf(tablet)?.Panel?.Height ?? 0)).ToList());
 
     private void PeersChanged()
     {
@@ -171,6 +173,9 @@ public partial class MainWindow
         while (busy || OwnedWindows.Count > 0) await Task.Delay(500);
         bool minimized = WindowState == WindowState.Minimized;
         StopPeers();
+        // The new program takes the tablet over, and must not meet this one there.
+        var tablet = tabletSession?.Tablet;
+        await StopTabletAsync();
         try
         {
             if (await PeerUpdate.InstallAsync(folder, minimized))
@@ -183,6 +188,7 @@ public partial class MainWindow
         // The same update would fail again, so this program goes on without asking for it until the next start.
         string message = Status.Text;
         StartPeers();
+        if (tablet != null && settings.TabletInUse == tablet.Id) UseTablet(tablet);
         Status.Text = message;
     }
 

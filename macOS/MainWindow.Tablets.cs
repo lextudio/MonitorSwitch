@@ -1,0 +1,199 @@
+using System.ComponentModel;
+using System.Windows;
+
+namespace MonitorSwitch.Mac;
+
+/// <summary>What one computer asks another to do with a tablet.</summary>
+internal static class TabletAction
+{
+    /// <summary>Connect to it, and show on it when it is free or given.</summary>
+    public const string Take = "take";
+    /// <summary>Hand it to a computer that is connected to it, and leave it.</summary>
+    public const string Give = "give";
+    public const string Leave = "leave";
+}
+
+// The tablets in the network, and the one this computer uses as one more screen. Each computer finds the tablets itself and
+// tells the others which it can use. To move one, the new computer connects first and the old one then hands it over.
+public partial class MainWindow
+{
+    private TabletFinder? tabletFinder;
+    private TabletSession? tabletSession;
+    private IReadOnlyList<Tablet> tablets = [];
+    private bool tabletBusy, movingTablet, closing;
+
+    private void StartTablets()
+    {
+        // Windows needs a virtual screen of its own first.
+        if (!OperatingSystem.IsMacOS()) return;
+        tabletFinder = new TabletFinder(() => Dispatcher.BeginInvoke(TabletsChanged));
+        Closing += CloseWithTablet;
+        TabletsChanged();
+    }
+
+    private void TabletsChanged()
+    {
+        var before = tablets;
+        tablets = tabletFinder?.Tablets ?? [];
+        // One that was in use and comes back, as after an update of this program or when its app was opened again.
+        if (tabletSession is null or { State: TabletState.Ended } && !tabletBusy && ScreenAllowed()
+            && tablets.FirstOrDefault(tablet => tablet.Id == settings.TabletInUse && before.All(other => other.Id != tablet.Id)) is { } back) UseTablet(back);
+        peers?.Update(now: true);
+        Render();
+    }
+
+    private static bool ScreenAllowed() => TestTablet.DrawnPicture || ScreenRecorder.IsAllowed;
+
+    private TabletSession? SessionOf(Tablet tablet) => tabletSession is { State: not TabletState.Ended } session && session.Tablet.Id == tablet.Id ? session : null;
+
+    private void UseTablet(Tablet tablet)
+    {
+        settings.TabletInUse = tablet.Id;
+        Save();
+        tabletSession = new TabletSession(tablet, settings.PeerId, MachineName,
+            (shown, panel, link, failed) => MacPicture.StartAsync(shown, panel, link, Dispatcher, failed), () => Dispatcher.BeginInvoke(() => TabletStateChanged(tablet)));
+        TabletStateChanged(tablet);
+    }
+
+    private void TabletStateChanged(Tablet tablet)
+    {
+        if (closing) return;
+        peers?.Update(now: true);
+        Render();
+        Status.Text = TabletStatus(tablet);
+    }
+
+    /// <summary>The tablets this computer finds, and those that only paired computers do.</summary>
+    private List<Tablet> AllTablets() => tablets.Concat(PairedOnline().SelectMany(peer => peer.Tablets).Select(tablet => new Tablet(tablet.Id, tablet.Name, "", 0))).DistinctBy(tablet => tablet.Id).ToList();
+
+    private TabletPanel? PanelOf(Tablet tablet) => SessionOf(tablet)?.Panel
+        ?? (PairedOnline().SelectMany(peer => peer.Tablets).FirstOrDefault(other => other.Id == tablet.Id && other.Width > 0) is { } told ? new TabletPanel(told.Width, told.Height, 1) : null);
+
+    private Peer? PeerShowing(string tablet) => PairedOnline().FirstOrDefault(peer => peer.Tablets.Any(other => other.Id == tablet && other.Shows));
+
+    /// <summary>Gives a tablet to a computer, this one when <paramref name="to"/> is null.</summary>
+    private async Task SwitchTabletAsync(Tablet tablet, Peer? to)
+    {
+        if (movingTablet) return;
+        movingTablet = true;
+        try
+        {
+            string target = to?.Id ?? settings.PeerId, name = to?.Name ?? MachineName;
+            bool own = SessionOf(tablet)?.State == TabletState.Showing;
+            var from = own ? null : PeerShowing(tablet.Id);
+            if (own ? to == null : from?.Id == target) { Status.Text = $"{tablet.Name} 已经在显示 {name}。"; return; }
+            Status.Text = $"正在把 {tablet.Name} 切到 {name}…";
+            var taken = await AskTabletAsync(to, TabletAction.Take, tablet.Id);
+            if (!taken.Sent) { Status.Text = taken.Problem; return; }
+            if (own || from != null)
+            {
+                var given = await AskTabletAsync(from, TabletAction.Give, tablet.Id, target);
+                if (!given.Sent)
+                {
+                    await AskTabletAsync(to, TabletAction.Leave, tablet.Id);
+                    Status.Text = given.Problem;
+                    return;
+                }
+            }
+            if (to == null) Status.Text = TabletStatus(tablet);
+            else Status.Text = taken.Problem.Length > 0 && !own && from == null ? taken.Problem : $"{tablet.Name} 已切到 {name}。";
+        }
+        finally { movingTablet = false; }
+    }
+
+    private async Task LeaveTabletAsync(Tablet tablet)
+    {
+        var from = SessionOf(tablet) != null ? null : PeerShowing(tablet.Id);
+        if (from == null && SessionOf(tablet) == null) return;
+        var left = await AskTabletAsync(from, TabletAction.Leave, tablet.Id);
+        Status.Text = left.Sent ? $"{tablet.Name} 已断开。" : left.Problem;
+    }
+
+    private async Task<SwitchResult> AskTabletAsync(Peer? peer, string action, string tablet, string to = "")
+    {
+        if (peer == null) return await DoTabletAsync(action, tablet, to);
+        try { return update == null ? new SwitchResult(false, "局域网发现已关闭。") : await update.TabletAsync(peer, action, tablet, to); }
+        catch (Exception) { return new SwitchResult(false, $"连不上 {peer.Name}。"); }
+    }
+
+    // Another computer asks. Only paired ones get here, see PeerUpdate.
+    private async Task<SwitchResult> TabletForPeerAsync(string from, string action, string tablet, string to)
+    {
+        if (installing || closing) return new SwitchResult(false, $"{MachineName} 正在重启，请稍后再试。");
+        return await DoTabletAsync(action, tablet, to);
+    }
+
+    /// <summary>Does here what <see cref="TabletAction"/> says.</summary>
+    private async Task<SwitchResult> DoTabletAsync(string action, string id, string to)
+    {
+        for (int i = 0; i < 40 && tabletBusy; i++) await Task.Delay(250);
+        if (tabletBusy) return new SwitchResult(false, $"{MachineName} 正忙，请稍后再试。");
+        tabletBusy = true;
+        try
+        {
+            var tablet = tablets.FirstOrDefault(tablet => tablet.Id == id);
+            var session = tabletSession is { State: not TabletState.Ended } running && running.Tablet.Id == id ? running : null;
+            switch (action)
+            {
+                case TabletAction.Take:
+                    if (tablet == null) return new SwitchResult(false, $"{MachineName} 找不到这块平板。");
+                    if (session == null)
+                    {
+                        if (!ScreenAllowed() && !ScreenRecorder.Ask()) return new SwitchResult(false, $"{MachineName} 需要录屏权限才能把画面送到平板。请在它的“系统设置 › 隐私与安全性”的录屏一项里允许 MonitorSwitch，再重新打开。");
+                        await StopTabletAsync();
+                        UseTablet(tablet);
+                        session = tabletSession!;
+                    }
+                    for (int i = 0; i < 100 && session.State is TabletState.Connecting or TabletState.Starting; i++) await Task.Delay(100);
+                    if (session.State is TabletState.Showing or TabletState.Waiting) return new SwitchResult(true, session.State == TabletState.Showing ? "" : TabletStatus(tablet));
+                    string problem = session.Problem.Length > 0 ? session.Problem : $"{MachineName} 连不上 {tablet.Name}。";
+                    await ForgetTabletAsync();
+                    return new SwitchResult(false, problem);
+                case TabletAction.Give:
+                    if (session == null) return new SwitchResult(false, $"{MachineName} 没有在用这块平板。");
+                    if (!await session.GiveAsync(to)) return new SwitchResult(false, $"{session.Tablet.Name} 没能移交，仍在显示 {MachineName}。");
+                    await ForgetTabletAsync();
+                    return new SwitchResult(true, "");
+                case TabletAction.Leave:
+                    if (session != null) await ForgetTabletAsync();
+                    return new SwitchResult(true, "");
+                default: return new SwitchResult(false, $"{MachineName} 的 MonitorSwitch 版本太旧。");
+            }
+        }
+        finally { tabletBusy = false; }
+    }
+
+    private async Task ForgetTabletAsync()
+    {
+        await StopTabletAsync();
+        settings.TabletInUse = null;
+        Save();
+        peers?.Update(now: true);
+        Render();
+    }
+    private async Task StopTabletAsync()
+    {
+        if (tabletSession is not { } session) return;
+        await session.StopAsync();
+        tabletSession = null;
+    }
+
+    // The tablet has to hear that this computer leaves, or it keeps the place for it.
+    private async void CloseWithTablet(object? sender, CancelEventArgs e)
+    {
+        if (tabletSession is not { State: not TabletState.Ended } || closing) { tabletFinder?.Dispose(); return; }
+        e.Cancel = closing = true;
+        await Task.WhenAny(StopTabletAsync(), Task.Delay(3000));
+        Close();
+    }
+
+    private string TabletStatus(Tablet tablet) => SessionOf(tablet) is { } session
+        ? session.State switch
+        {
+            TabletState.Connecting => session.Problem.Length > 0 ? session.Problem + "正在重新连接…" : $"正在连接 {tablet.Name}…",
+            TabletState.Waiting => session.HolderName.Length > 0 ? $"{tablet.Name} 正在显示 {session.HolderName}。在 {session.HolderName} 上断开，或在平板上选择这台电脑。" : $"{tablet.Name} 把位置留给了另一台现在不在的电脑。请在平板的 Settings & Help › Playback 里，点 {MachineName} 旁边的 Grant。",
+            TabletState.Starting => session.Problem.Length > 0 ? session.Problem : "正在建立扩展屏幕…",
+            _ => $"{tablet.Name} 是这台电脑的扩展屏幕，位置在“系统设置 › 显示器”里调整。",
+        }
+        : tabletSession is { State: TabletState.Ended, Problem.Length: > 0 } ended && ended.Tablet.Id == tablet.Id ? ended.Problem : $"{tablet.Name} 可以当作这台电脑的扩展屏幕。";
+}

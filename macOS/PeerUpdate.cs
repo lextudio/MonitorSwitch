@@ -54,6 +54,7 @@ internal sealed class PeerUpdate : IDisposable
     private sealed record PairProof(string PublicKey, string Proof);
     private sealed record Friends(string App, string For, Dictionary<string, string> Trusted);
     private sealed record SwitchRequest(string App, string For, string Nonce, string Key, string Serial, int Input);
+    private sealed record TabletRequest(string App, string For, string Nonce, string Action, string Tablet, string To);
     private sealed record SwitchAnswer(string App, string For, string Nonce, bool Sent, string Problem);
     private sealed record Manifest(string App, string Version, Dictionary<string, string> Files);
 
@@ -71,6 +72,7 @@ internal sealed class PeerUpdate : IDisposable
     private readonly Action<string, Dictionary<string, string>> vouched;
     private readonly Action<string, Version> received;
     private readonly Func<string, string, string, int, Task<SwitchResult>> switchInput;
+    private readonly Func<string, string, string, string, Task<SwitchResult>> tablet;
     private readonly TcpListener listener;
     private readonly CancellationTokenSource stop = new();
     private readonly SemaphoreSlim receiving = new(1, 1), sending = new(2, 2), pairing = new(1, 1);
@@ -85,9 +87,10 @@ internal sealed class PeerUpdate : IDisposable
     /// <param name="vouched">A paired computer names those it is paired with. Called on any thread.</param>
     /// <param name="received">A complete, checked update lies in the given folder. Called on any thread.</param>
     /// <param name="switchInput">A paired computer, by id, asks for an input of the display with this key and serial number. Called on any thread.</param>
-    public PeerUpdate(string id, Identity identity, Func<Dictionary<string, string>> trusted, Action<string, string> paired, Action<string, Dictionary<string, string>> vouched, Action<string, Version> received, Func<string, string, string, int, Task<SwitchResult>> switchInput)
+    /// <param name="tablet">A paired computer, by id, asks this one to take or give a tablet, by id, and to whom. Called on any thread.</param>
+    public PeerUpdate(string id, Identity identity, Func<Dictionary<string, string>> trusted, Action<string, string> paired, Action<string, Dictionary<string, string>> vouched, Action<string, Version> received, Func<string, string, string, int, Task<SwitchResult>> switchInput, Func<string, string, string, string, Task<SwitchResult>> tablet)
     {
-        (this.id, this.identity, this.trusted, this.paired, this.vouched, this.received, this.switchInput) = (id, identity, trusted, paired, vouched, received, switchInput);
+        (this.id, this.identity, this.trusted, this.paired, this.vouched, this.received, this.switchInput, this.tablet) = (id, identity, trusted, paired, vouched, received, switchInput, tablet);
         listener = new TcpListener(IPAddress.Any, LanPeers.Port);
         try { listener.Start(4); }
         catch (SocketException)
@@ -166,38 +169,54 @@ internal sealed class PeerUpdate : IDisposable
     private const string FriendsApp = "MonitorSwitch friends"; // never the same as in a manifest: both are signed with one key
 
     /// <summary>Asks a paired computer to switch a display. Fails when it cannot be reached or does not prove who it is.</summary>
-    public async Task<SwitchResult> SwitchAsync(Peer peer, string key, string serial, int input)
+    public Task<SwitchResult> SwitchAsync(Peer peer, string key, string serial, int input)
+        => AskAsync(peer, "switch", SwitchApp, nonce => JsonSerializer.SerializeToUtf8Bytes(new SwitchRequest(SwitchApp, peer.Id, nonce, key, serial, input)));
+
+    /// <summary>Asks a paired computer to do something with a tablet, see <see cref="TabletAction"/>. Fails like <see cref="SwitchAsync"/>.</summary>
+    /// <param name="to">The id of the computer that gets it, for <see cref="TabletAction.Give"/>.</param>
+    public Task<SwitchResult> TabletAsync(Peer peer, string action, string tablet, string to = "")
+        => AskAsync(peer, "tablet", TabletApp, nonce => JsonSerializer.SerializeToUtf8Bytes(new TabletRequest(TabletApp, peer.Id, nonce, action, tablet, to)));
+
+    private async Task<SwitchResult> AskAsync(Peer peer, string role, string app, Func<string, byte[]> say)
     {
         SwitchResult? result = null;
-        await ConnectAsync(peer, "switch", async stream =>
+        await ConnectAsync(peer, role, async stream =>
         {
             string nonce = Encoding.ASCII.GetString(await ReadFrameAsync(stream));
             if (nonce.Length != 32) return;
-            byte[] request = JsonSerializer.SerializeToUtf8Bytes(new SwitchRequest(SwitchApp, peer.Id, nonce, key, serial, input));
+            byte[] request = say(nonce);
             await WriteFrameAsync(stream, request);
             await WriteFrameAsync(stream, identity.Sign(request));
             byte[] data = await ReadFrameAsync(stream), signature = await ReadFrameAsync(stream);
             if (trusted().GetValueOrDefault(peer.Id) is not { } other || !Identity.Verify(other, data, signature)) return;
-            if (JsonSerializer.Deserialize<SwitchAnswer>(data) is { App: SwitchApp, Problem: not null } answer && answer.For == id && answer.Nonce == nonce) result = new SwitchResult(answer.Sent, answer.Problem);
+            if (JsonSerializer.Deserialize<SwitchAnswer>(data) is { Problem: not null } answer && answer.App == app && answer.For == id && answer.Nonce == nonce) result = new SwitchResult(answer.Sent, answer.Problem);
         });
         return result ?? throw new InvalidDataException("没有得到可信的回答。");
     }
 
-    private async Task AcceptSwitchAsync(Stream stream, string from)
+    private Task AcceptSwitchAsync(Stream stream, string from) => AnswerAsync(stream, from, SwitchApp, (data, nonce) =>
+        JsonSerializer.Deserialize<SwitchRequest>(data) is { App: SwitchApp, Key.Length: > 0, Serial: not null, Input: > 0 and < 256 } request && request.For == id && request.Nonce == nonce
+            ? switchInput(from, request.Key, request.Serial, request.Input) : null);
+
+    private Task AcceptTabletAsync(Stream stream, string from) => AnswerAsync(stream, from, TabletApp, (data, nonce) =>
+        JsonSerializer.Deserialize<TabletRequest>(data) is { App: TabletApp, Action: not null, Tablet.Length: > 0, To: not null } request && request.For == id && request.Nonce == nonce
+            ? tablet(from, request.Action, request.Tablet, request.To) : null);
+
+    private async Task AnswerAsync(Stream stream, string from, string app, Func<byte[], string, Task<SwitchResult>?> act)
     {
         if (trusted().GetValueOrDefault(from) is not { } key) return;
         // Signed for this computer and with its own number, so a recorded request is worth nothing.
         string nonce = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
         await WriteFrameAsync(stream, Encoding.ASCII.GetBytes(nonce));
         byte[] data = await ReadFrameAsync(stream), signature = await ReadFrameAsync(stream);
-        if (!Identity.Verify(key, data, signature)) return;
-        if (JsonSerializer.Deserialize<SwitchRequest>(data) is not { App: SwitchApp, Key.Length: > 0, Serial: not null, Input: > 0 and < 256 } request || request.For != id || request.Nonce != nonce) return;
-        var result = await switchInput(from, request.Key, request.Serial, request.Input);
-        byte[] answer = JsonSerializer.SerializeToUtf8Bytes(new SwitchAnswer(SwitchApp, from, nonce, result.Sent, result.Problem));
+        if (!Identity.Verify(key, data, signature) || act(data, nonce) is not { } acting) return;
+        var result = await acting;
+        byte[] answer = JsonSerializer.SerializeToUtf8Bytes(new SwitchAnswer(app, from, nonce, result.Sent, result.Problem));
         await WriteFrameAsync(stream, answer);
         await WriteFrameAsync(stream, identity.Sign(answer));
     }
 
+    private const string TabletApp = "MonitorSwitch tablet";
     private const string SwitchApp = "MonitorSwitch switch"; // its own too, see above
 
     private static string NewCode() => RandomNumberGenerator.GetInt32(1_000_000).ToString("D6") + RandomNumberGenerator.GetInt32(1_000_000).ToString("D6");
@@ -238,6 +257,7 @@ internal sealed class PeerUpdate : IDisposable
                         else if (hello is { App: "MonitorSwitch", Role: "pair", Id: not null }) await AcceptPairingAsync(stream, hello.Id);
                         else if (hello is { App: "MonitorSwitch", Role: "friends", Id: not null }) await ShareFriendsAsync(stream, hello.Id);
                         else if (hello is { App: "MonitorSwitch", Role: "switch", Id: not null }) await AcceptSwitchAsync(stream, hello.Id);
+                        else if (hello is { App: "MonitorSwitch", Role: "tablet", Id: not null }) await AcceptTabletAsync(stream, hello.Id);
                     }
                     catch (Exception exception) { Trace.WriteLine("MonitorSwitch update: " + exception.Message); }
             });
@@ -364,6 +384,10 @@ internal sealed class PeerUpdate : IDisposable
     /// <summary>Called once the window works: tells the old program, which waits for it, that it can go.</summary>
     public static void ReportStarted()
     {
+        // The computer an update comes from sends only what is in the files, not that this one is a program.
+        string starter = Path.Combine(Folder, "MonitorSwitch.app/Contents/MacOS/MonitorSwitch");
+        try { if (OperatingSystem.IsMacOS() && File.Exists(starter)) File.SetUnixFileMode(starter, File.GetUnixFileMode(starter) | UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute); }
+        catch (Exception) { /* a folder of somebody else */ }
         if (Environment.GetCommandLineArgs().Contains("--updated")) File.WriteAllText(Path.Combine(Settings.Folder, "update-ready"), "");
     }
 

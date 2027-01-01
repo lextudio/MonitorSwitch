@@ -18,5 +18,6 @@
     <Page Remove="macOS/**/*.xaml" />
     <ApplicationDefinition Remove="macOS/**/*.xaml" />
     <None Remove="macOS/**" />
+    <Compile Remove="tests/**/*.cs" />
   </ItemGroup>
 </Project>

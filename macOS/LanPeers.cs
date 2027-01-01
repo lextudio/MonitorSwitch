@@ -11,10 +11,13 @@ internal sealed record PeerDisplay(string Key, string Serial, int Input, bool Su
 /// <summary>A display a computer can switch, and what it shows. <see cref="Away"/>: also while it shows another computer.</summary>
 internal sealed record PeerControl(string Key, string Serial, string Name, string Maker, int Current, List<int>? Inputs, bool Away);
 
-/// <summary>What a computer tells the others in its network.</summary>
-internal sealed record PeerMessage(string App, int Version, string Id, string Name, string System, string Form, string AppVersion, string PublicKey, int UpdatePort, bool Reply, List<PeerDisplay> Displays, List<PeerControl>? Controls = null);
+/// <summary>A tablet a computer can use as a screen, and whether it does. The size is 0 when it has never been told.</summary>
+internal sealed record PeerTablet(string Id, string Name, bool Shows, int Width, int Height);
 
-internal sealed record Peer(string Id, string Name, string System, string Form, Version AppVersion, string PublicKey, IPAddress Address, int UpdatePort, List<PeerDisplay> Displays, List<PeerControl> Controls, bool Online);
+/// <summary>What a computer tells the others in its network.</summary>
+internal sealed record PeerMessage(string App, int Version, string Id, string Name, string System, string Form, string AppVersion, string PublicKey, int UpdatePort, bool Reply, List<PeerDisplay> Displays, List<PeerControl>? Controls = null, List<PeerTablet>? Tablets = null);
+
+internal sealed record Peer(string Id, string Name, string System, string Form, Version AppVersion, string PublicKey, IPAddress Address, int UpdatePort, List<PeerDisplay> Displays, List<PeerControl> Controls, List<PeerTablet> Tablets, bool Online);
 
 /// <summary>
 /// Finds the other computers that run MonitorSwitch in the local network, by UDP multicast. Nothing proves who sent a message, so
@@ -22,8 +25,14 @@ internal sealed record Peer(string Id, string Name, string System, string Form, 
 /// </summary>
 internal sealed class LanPeers : IDisposable
 {
+#if DEBUG
+    // Never the one of the computers in use: they would take a debug build for an update. macOS can start it again without the variables.
+    private const int UsualPort = 47999;
+#else
+    private const int UsualPort = 47823;
+#endif
     /// <summary>MONITORSWITCH_PORT keeps tests apart from the computers in use.</summary>
-    public static readonly int Port = int.TryParse(Environment.GetEnvironmentVariable("MONITORSWITCH_PORT"), out int port) ? port : 47823;
+    public static readonly int Port = int.TryParse(Environment.GetEnvironmentVariable("MONITORSWITCH_PORT"), out int port) ? port : UsualPort;
     private const int MaxPeers = 32, MaxDisplays = 16;
     private static readonly IPAddress Group = IPAddress.Parse("239.255.77.83");
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(10), Lifetime = TimeSpan.FromSeconds(35);
@@ -61,7 +70,7 @@ internal sealed class LanPeers : IDisposable
         get
         {
             lock (peers)
-                return peers.Values.Select(peer => new Peer(peer.Message.Id, peer.Message.Name, peer.Message.System, peer.Message.Form, Version.Parse(peer.Message.AppVersion), peer.Message.PublicKey, peer.Address, peer.Message.UpdatePort, peer.Message.Displays, peer.Message.Controls!, DateTime.UtcNow - peer.Seen < Lifetime))
+                return peers.Values.Select(peer => new Peer(peer.Message.Id, peer.Message.Name, peer.Message.System, peer.Message.Form, Version.Parse(peer.Message.AppVersion), peer.Message.PublicKey, peer.Address, peer.Message.UpdatePort, peer.Message.Displays, peer.Message.Controls!, peer.Message.Tablets!, DateTime.UtcNow - peer.Seen < Lifetime))
                     .OrderBy(peer => peer.Name, StringComparer.OrdinalIgnoreCase).ToList();
         }
     }
@@ -132,7 +141,7 @@ internal sealed class LanPeers : IDisposable
     }
 
     private static bool Same(PeerMessage a, PeerMessage b) => a.Name == b.Name && a.System == b.System && a.Form == b.Form && a.AppVersion == b.AppVersion && a.PublicKey == b.PublicKey && a.UpdatePort == b.UpdatePort && a.Displays.SequenceEqual(b.Displays)
-        && JsonSerializer.Serialize(a.Controls) == JsonSerializer.Serialize(b.Controls);
+        && JsonSerializer.Serialize(a.Controls) == JsonSerializer.Serialize(b.Controls) && a.Tablets!.SequenceEqual(b.Tablets!);
 
     // Anybody in the network can send here, so nothing is taken as it comes.
     private static PeerMessage? Read(ReadOnlySpan<byte> data)
@@ -155,6 +164,9 @@ internal sealed class LanPeers : IDisposable
             // Versions before 1.3 do not say it.
             Controls = (message.Controls ?? []).Where(control => control is { Key.Length: > 0, Current: > 0 and < 256 }).Take(MaxDisplays)
                 .Select(control => control with { Key = Text(control.Key, 40), Serial = Text(control.Serial, 40), Name = Text(control.Name, 40), Maker = Text(control.Maker, 40), Inputs = control.Inputs?.Where(input => input is > 0 and < 256).Distinct().Take(MaxDisplays).ToList() }).ToList(),
+            // Versions before 1.4 do not say it.
+            Tablets = (message.Tablets ?? []).Where(tablet => tablet is { Id.Length: > 0, Width: >= 0 and <= 8192, Height: >= 0 and <= 8192 }).Take(MaxDisplays)
+                .Select(tablet => tablet with { Id = Text(tablet.Id, 80), Name = Text(tablet.Name, 40) }).ToList(),
         };
     }
 

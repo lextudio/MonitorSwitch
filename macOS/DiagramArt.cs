@@ -5,48 +5,102 @@ using System.Windows.Shapes;
 
 namespace MonitorSwitch.Mac;
 
-/// <summary>The wires from a display to its devices, in equal columns. Each wire is one path, so it has no seams, and the one in use lies on top.</summary>
+/// <summary>
+/// The wires from the screens to the computers. Each screen has its color and its own height for the way across, so wires only
+/// cross and never run along each other. The ones in use are thick and lie on top.
+/// </summary>
 internal sealed class WireDiagram : FrameworkElement
 {
-    private readonly int count, active;
-    private static readonly Pen Wire = Pen("#AFBDD3", 2), ActiveWire = Pen("#4A80D6", 3);
+    /// <param name="Start">Where the wires leave the screen.</param>
+    /// <param name="Lane">The height at which they go across.</param>
+    public sealed record Group(string Color, double Start, double Lane, List<Wire> Wires);
+    public sealed record Wire(double End, bool Active, string Tip, Action Click);
 
-    public WireDiagram(int count, int active) => (this.count, this.active, Height) = (count, active, 52);
+    public const string Ground = "#E8EDF7";
+    private readonly double top, bottom;
+    private readonly List<Group> groups;
+    private Wire? under;
+
+    public WireDiagram(double width, double bottom, List<Group> groups, double top)
+        => (Width, Height, this.bottom, this.groups, this.top) = (width, bottom, bottom, groups, top);
+
+    // A wire going down from a screen must not hide in one of another screen that ends right below.
+    private double Start(Group group)
+    {
+        var taken = groups.Where(other => other != group).SelectMany(other => other.Wires).Select(wire => wire.End).ToList();
+        return new double[] { 0, 12, -12, 24, -24 }.Select(shift => group.Start + shift).FirstOrDefault(x => taken.All(end => Math.Abs(end - x) > 8), group.Start);
+    }
+
+    /// <summary>The wire at a point; null for none, and where the wires of a screen still run together.</summary>
+    public Wire? Find(Point point)
+    {
+        const double reach = 7;
+        var near = new List<(double Distance, Group Group, Wire Wire)>();
+        foreach (var group in groups)
+            foreach (var wire in group.Wires)
+            {
+                double start = Start(group);
+                double To(double x1, double y1, double x2, double y2) => Math.Sqrt(Math.Pow(point.X - Math.Clamp(point.X, Math.Min(x1, x2), Math.Max(x1, x2)), 2) + Math.Pow(point.Y - Math.Clamp(point.Y, y1, y2), 2));
+                double distance = Math.Min(To(start, top, start, group.Lane), Math.Min(To(start, group.Lane, wire.End, group.Lane), To(wire.End, group.Lane, wire.End, bottom)));
+                if (distance <= reach) near.Add((distance, group, wire));
+            }
+        if (near.Count == 0) return null;
+        var best = near.MinBy(item => item.Distance);
+        return near.Any(item => item.Wire != best.Wire && item.Group == best.Group && item.Distance - best.Distance < 1) ? null : best.Wire;
+    }
+
+    private void PointAt(Wire? wire)
+    {
+        if (wire == under) return;
+        under = wire;
+        (Cursor, ToolTip) = (wire == null ? null : System.Windows.Input.Cursors.Hand, wire?.Tip);
+        InvalidateVisual();
+    }
+
+    protected override void OnMouseMove(System.Windows.Input.MouseEventArgs e) { base.OnMouseMove(e); PointAt(Find(e.GetPosition(this))); }
+    protected override void OnMouseLeave(System.Windows.Input.MouseEventArgs e) { base.OnMouseLeave(e); PointAt(null); }
+    protected override void OnMouseLeftButtonUp(System.Windows.Input.MouseButtonEventArgs e) { base.OnMouseLeftButtonUp(e); Find(e.GetPosition(this))?.Click(); }
 
     protected override void OnRender(DrawingContext drawing)
     {
-        for (int i = 0; i < count; i++)
-            if (i != active) Draw(drawing, i, Wire, 3);
-        if (active >= 0) Draw(drawing, active, ActiveWire, 4);
-    }
+        // Without something drawn there the mouse would only be seen on the thin lines.
+        drawing.DrawRectangle(Brushes.Transparent, null, new Rect(0, top, Width, bottom - top));        void Draw(Group group, bool active, Brush brush, double width)
+        {
+            foreach (var wire in group.Wires.Where(wire => wire.Active == active))
+                drawing.DrawGeometry(null, new Pen(brush, width) { LineJoin = PenLineJoin.Round }, Path(Start(group), group.Lane, wire.End));
+        }
+        // Mixed with the ground and not transparent: wires of one screen share a part of the way, which must not get darker.
+        void DrawThin(Group group) => Draw(group, false, DeviceArt.Brush(DeviceArt.Mix(group.Color, Ground)), 1.8);
 
-    private void Draw(DrawingContext drawing, int column, Pen pen, double dot)
+        foreach (var group in groups) DrawThin(group);
+        foreach (var group in groups.Where(group => group.Wires.Any(wire => wire.Active)))
+        {
+            // The gap around a wire in use tells a crossing from a joint, so the other wires of its own screen go over it.
+            Draw(group, true, DeviceArt.Brush(Ground), 10);
+            DrawThin(group);
+        }
+        foreach (var group in groups) Draw(group, true, DeviceArt.Brush(group.Color), 5);
+        if (under is { Active: false } && groups.First(group => group.Wires.Contains(under)) is { } pointed)
+            drawing.DrawGeometry(null, new Pen(DeviceArt.Brush(pointed.Color), 3.5) { LineJoin = PenLineJoin.Round }, Path(Start(pointed), pointed.Lane, under.End));
+    }
+    private StreamGeometry Path(double start, double lane, double end)
     {
-        double top = ActualWidth / 2, end = (column + 0.5) * ActualWidth / count, turn = Math.Round(ActualHeight / 2), bottom = ActualHeight - dot;
-        double side = Math.Sign(end - top), radius = Math.Min(12, Math.Abs(end - top) / 2);
+        double side = Math.Sign(end - start), radius = Math.Min(9, Math.Abs(end - start) / 2);
         var path = new StreamGeometry();
         using (var line = path.Open())
         {
-            line.BeginFigure(new Point(top, 0), false, false);
+            line.BeginFigure(new Point(start, top), false, false);
             if (radius >= 1)
             {
-                line.LineTo(new Point(top, turn - radius), true, true);
-                line.QuadraticBezierTo(new Point(top, turn), new Point(top + side * radius, turn), true, true);
-                line.LineTo(new Point(end - side * radius, turn), true, true);
-                line.QuadraticBezierTo(new Point(end, turn), new Point(end, turn + radius), true, true);
+                line.LineTo(new Point(start, lane - radius), true, true);
+                line.QuadraticBezierTo(new Point(start, lane), new Point(start + side * radius, lane), true, true);
+                line.LineTo(new Point(end - side * radius, lane), true, true);
+                line.QuadraticBezierTo(new Point(end, lane), new Point(end, lane + radius), true, true);
             }
             line.LineTo(new Point(end, bottom), true, true);
         }
         path.Freeze();
-        drawing.DrawGeometry(null, pen, path);
-        drawing.DrawEllipse(pen.Brush, null, new Point(end, bottom), dot, dot);
-    }
-
-    private static Pen Pen(string color, double width)
-    {
-        var pen = new Pen(DeviceArt.Brush(color), width) { LineJoin = PenLineJoin.Round };
-        pen.Freeze();
-        return pen;
+        return path;
     }
 }
 
@@ -60,6 +114,12 @@ internal static class DeviceArt
         var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));
         brush.Freeze();
         return brush;
+    }
+
+    public static string Mix(string one, string other)
+    {
+        var (a, b) = ((Color)ColorConverter.ConvertFromString(one), (Color)ColorConverter.ConvertFromString(other));
+        return Color.FromRgb((byte)((a.R + b.R) / 2), (byte)((a.G + b.G) / 2), (byte)((a.B + b.B) / 2)).ToString();
     }
 
     /// <summary>The form that a name tells, for devices that do not say it themselves.</summary>

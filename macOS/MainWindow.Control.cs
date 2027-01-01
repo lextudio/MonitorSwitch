@@ -45,15 +45,13 @@ public partial class MainWindow
             else if (display.IsRemote) displays.Remove(display);
             else display.Current = display.Read;
         }
-        if (selectedDisplay == null || !displays.Contains(selectedDisplay)) selectedDisplay = displays.FirstOrDefault();
     }
 
     private string DisplayStatus()
     {
-        if (selectedDisplay == null) return DisplayService.Problem ?? "没有找到显示器。请检查连接和 DDC/CI 设置。";
-        var controller = ControllersOf(selectedDisplay).FirstOrDefault();
-        if (controller?.Peer != null) return $"这台显示器由 {controller.Name} 切换，在这里点击设备就会请它切换。";
-        return selectedDisplay.Inputs != null ? "接口由显示器报告，可右键填写各接口所连的设备。" : "端口为常见输入代码，请按显示器的实际接口编辑。";
+        if (displays.Count == 0) return DisplayService.Problem ?? "没有找到显示器。请检查连接和 DDC/CI 设置。";
+        var usual = displays.Where(display => display.Inputs == null).Select(display => display.Name).ToList();
+        return usual.Count == 0 ? "接口由显示器报告，可右键填写各接口所连的设备。" : $"{string.Join("、", usual)} 的端口为常见输入代码，请按显示器的实际接口编辑。";
     }
 
     private async Task SwitchDeviceAsync(DisplayInfo display, InputEntry entry)
@@ -152,7 +150,6 @@ public partial class MainWindow
         displays.InsertRange(0, found);
         LearnOwnInputs(found);
         foreach (var display in found) TakeOver(display, display.Read);
-        if (selectedDisplay == null || !displays.Contains(selectedDisplay)) selectedDisplay = found[0];
         SyncDisplays();
         LearnFromPeers();
         Save();
