@@ -40,18 +40,21 @@ Windows 托盘小工具，用来切换显示器的信号源，不用去按显示
 
 [MIT](LICENSE)
 
-## macOS (Apple Silicon)
+## The window for Windows and macOS
 
-The OpenAvalon WPF app is in `macOS/`. It uses [m1ddc](https://github.com/waydabber/m1ddc) for DDC/CI, so install it with `brew install m1ddc` and enable DDC/CI on the monitor. A compatible display connection is required; support depends on the monitor, Mac, adapter and port. Intel Macs are not supported by m1ddc.
+The OpenAvalon WPF app in `macOS/` is one window for both systems. It shows each display with its inputs and the devices on them: click a device to switch to it, right click to edit or remove it.
 
 ```sh
 dotnet build macOS/MonitorSwitch.Mac.csproj
 dotnet run --project macOS/MonitorSwitch.Mac.csproj
 ```
 
-The app shows a page for each online display. Its initial HDMI 1, HDMI 2 and DisplayPort 1 entries are common codes, not a list of ports detected on your monitor. Add, edit or delete entries to match your monitor, and click a device box to set its name and type. Device mappings are stored locally by display UUID. A successful command means it was sent, not that the monitor stayed on that input. Once switched away, a display can disappear from the online list; use the monitor controls or another computer to switch back. For supported inactive displays, m1ddc's `display list all detailed` can show serial selectors such as `serial=...`.
+- **Windows** talks DDC/CI itself, with the same code as the tray tool, and lists the inputs the monitor reports. A minimized window goes to the tray; click the icon to bring it back.
+- **macOS (Apple Silicon)** uses [m1ddc](https://github.com/waydabber/m1ddc), so install it with `brew install m1ddc`. A compatible display connection is required; support depends on the monitor, Mac, adapter and port. Intel Macs are not supported by m1ddc. The initial HDMI 1, HDMI 2 and DisplayPort 1 entries are common codes, not a list of ports detected on your monitor. For supported inactive displays, m1ddc's `display list all detailed` can show serial selectors such as `serial=...`.
 
-This initial macOS app uses a window; the Windows tray icon, global shortcut, and start-at-login features are not yet available on macOS. OpenAvalon is a preview dependency and requires NuGet access to restore.
+DDC/CI has to be turned on in the monitor. Device names and types are stored locally for each display. A successful command means it was sent, not that the monitor stayed on that input. Once switched away, a display can disappear from the list; use the monitor controls or another computer to switch back.
+
+The global shortcut and start-at-login are only in the Windows tray tool. OpenAvalon is a preview dependency and requires NuGet access to restore.
 
 Local-network peer discovery and synchronized switching are not implemented yet; device names and types are local labels only.
 

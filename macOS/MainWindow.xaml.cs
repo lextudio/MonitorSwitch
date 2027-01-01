@@ -17,6 +17,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        PlatformText.Text = "MONITOR SWITCH  ·  " + (OperatingSystem.IsWindows() ? "WINDOWS" : "MAC");
+        SourceInitialized += (_, _) => WindowsTray.Attach(this);
         Loaded += async (_, _) => { MacWindowChrome.Apply(); await RefreshAsync(); };
     }
 
@@ -34,22 +36,11 @@ public partial class MainWindow : Window
         string? previous = selectedDisplay?.Selector;
         try
         {
-            List<DisplayInfo> found;
-            try { found = DisplayInfo.Parse(await M1Ddc.RunAsync("display", "list", "detailed")); }
-            catch (Exception) { found = new List<DisplayInfo>(); }
-            foreach (var display in found)
-            {
-                try
-                {
-                    string current = (await M1Ddc.RunAsync("display", display.Selector, "get", "input")).Trim();
-                    if (int.TryParse(current, out int value)) display.Current = value;
-                }
-                catch (Exception) { /* Some monitors do not support input readback. */ }
-            }
+            var found = await DisplayService.ListAsync();
             displays.Clear(); displays.AddRange(found);
             selectedDisplay = displays.FirstOrDefault(d => d.Selector == previous) ?? displays.FirstOrDefault();
             Render();
-            Status.Text = displays.Count == 0 ? "没有找到显示器。请检查连接和 DDC/CI 设置。" : "端口为常见输入代码，请按显示器的实际接口编辑。";
+            Status.Text = displays.Count == 0 ? "没有找到显示器。请检查连接和 DDC/CI 设置。" : selectedDisplay!.Inputs != null ? "接口由显示器报告，可右键填写各接口所连的设备。" : "端口为常见输入代码，请按显示器的实际接口编辑。";
         }
         catch (Exception ex) { Status.Text = ex.Message; }
         finally { busy = false; RefreshButton.IsEnabled = true; }
@@ -77,7 +68,7 @@ public partial class MainWindow : Window
         panel.Children.Add(new TextBlock { Text = display.Name, FontSize = 29, FontWeight = FontWeights.SemiBold, Foreground = Brush("#242938") });
         panel.Children.Add(new TextBlock { Text = $"{display.Manufacturer}  ·  已连接", FontSize = 13, Foreground = Brush("#8A92A1"), Margin = new Thickness(1, 6, 0, 22) });
 
-        var entries = settings.ForDisplay(display.Selector);
+        var entries = settings.ForDisplay(display);
         var toolbar = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
         var add = new Button { Content = "+  添加接口", Padding = new Thickness(12, 7, 12, 7), Background = Brush("#E9EDF5"), Foreground = Brush("#4D668D"), HorizontalAlignment = HorizontalAlignment.Right };
         DockPanel.SetDock(add, Dock.Right); toolbar.Children.Add(add);
@@ -85,7 +76,7 @@ public partial class MainWindow : Window
         panel.Children.Add(toolbar);
         add.Click += (_, _) => { var entry = new InputEntry(); if (EditEntry(entry, true)) { entries.Add(entry); Save(); Render(); } };
         panel.Children.Add(CreateConnectionDiagram(display, entries));
-        panel.Children.Add(new TextBlock { Text = $"DISPLAY ID  {display.Selector}\nEDID  {display.Edid}", Foreground = Brush("#ADB3BE"), FontSize = 10, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 0, 0, 0) });
+        panel.Children.Add(new TextBlock { Text = $"DISPLAY ID  {display.Selector}" + (OperatingSystem.IsWindows() ? "" : $"\nEDID  {display.Edid}"), Foreground = Brush("#ADB3BE"), FontSize = 10, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 0, 0, 0) });
         return scroll;
     }
 
@@ -130,7 +121,7 @@ public partial class MainWindow : Window
             var branch = new Border { Background = i == activeIndex ? activeWire : wire, Width = i == activeIndex ? 3 : 2, Height = 20, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top };
             Grid.SetColumnSpan(branch, 2); junction.Children.Add(branch);
             var device = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
-            string iconType = entry.Type == "未知" && active && string.IsNullOrWhiteSpace(entry.Name) ? "macOS" : entry.Type;
+            string iconType = entry.Type == "未知" && active && string.IsNullOrWhiteSpace(entry.Name) ? DisplayService.ThisSystem : entry.Type;
             bool mini = entry.Name.Contains("mini", StringComparison.OrdinalIgnoreCase);
             bool tower = entry.Name.Contains("pc", StringComparison.OrdinalIgnoreCase) || entry.Name.Contains("desktop", StringComparison.OrdinalIgnoreCase);
             if (mini)
@@ -147,7 +138,7 @@ public partial class MainWindow : Window
                 device.Children.Add(deviceScreen);
                 device.Children.Add(new Border { Width = 74, Height = 5, CornerRadius = new CornerRadius(2), Background = Brush("#A9B5C8"), HorizontalAlignment = HorizontalAlignment.Center });
             }
-            string label = string.IsNullOrWhiteSpace(entry.Name) ? (iconType == "macOS" && active ? "这台 Mac（推测）" : entry.Type == "未知" ? "未知设备" : entry.Type + " 设备") : entry.Name;
+            string label = string.IsNullOrWhiteSpace(entry.Name) ? (iconType == DisplayService.ThisSystem && active ? (OperatingSystem.IsWindows() ? "这台电脑（推测）" : "这台 Mac（推测）") : entry.Type == "未知" ? "未知设备" : entry.Type + " 设备") : entry.Name;
             device.Children.Add(new TextBlock { Text = label, FontWeight = FontWeights.SemiBold, Foreground = Brush("#4C5C76"), FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 112, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 7, 0, 2) });
             device.Children.Add(new TextBlock { Text = InputName(entry.Code), Foreground = Brush("#8798B1"), FontSize = 10, HorizontalAlignment = HorizontalAlignment.Center });
             var deviceButton = new Button { Content = device, Background = Brushes.Transparent, Padding = new Thickness(6, 2, 6, 4), HorizontalContentAlignment = HorizontalAlignment.Center, ToolTip = $"{label} · 左键切换，右键编辑" };
@@ -156,7 +147,7 @@ public partial class MainWindow : Window
             var editItem = new MenuItem { Header = "编辑设备…" };
             editItem.Click += (_, _) => { if (EditEntry(entry, false)) { Save(); Render(); } };
             var removeItem = new MenuItem { Header = "删除接口" };
-            removeItem.Click += (_, _) => { settings.ForDisplay(display.Selector).Remove(entry); Save(); Render(); };
+            removeItem.Click += (_, _) => { entries.Remove(entry); Save(); Render(); };
             menu.Items.Add(editItem); menu.Items.Add(removeItem); deviceButton.ContextMenu = menu;
             Grid.SetColumn(deviceButton, i); Grid.SetRow(deviceButton, 1); grid.Children.Add(deviceButton);
         }
@@ -171,7 +162,7 @@ public partial class MainWindow : Window
         busy = true;
         try
         {
-            await M1Ddc.RunAsync("display", display.Selector, "set", "input", entry.Code.ToString());
+            await DisplayService.SetInputAsync(display, entry.Code);
             Status.Text = $"已发送切换到 {InputName(entry.Code)} 的指令；刷新可重新读取当前输入。";
         }
         catch (Exception ex) { Status.Text = ex.Message; }
@@ -293,6 +284,8 @@ internal sealed class DisplayInfo
     public string Manufacturer { get; set; } = "未知厂商";
     public string Edid { get; set; } = "未知";
     public int? Current { get; set; }
+    /// <summary>The inputs the monitor says it has; null when nobody asked it.</summary>
+    public List<int>? Inputs { get; set; }
     public static List<DisplayInfo> Parse(string output)
     {
         var displays = new List<DisplayInfo>(); DisplayInfo? current = null;
@@ -356,11 +349,11 @@ internal sealed class InputEntry
 
 internal sealed class Settings
 {
-    private static readonly string FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MonitorSwitch", "macos-settings.json");
+    private static readonly string FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MonitorSwitch", OperatingSystem.IsWindows() ? "windows-settings.json" : "macos-settings.json");
     public Dictionary<string, List<InputEntry>> Displays { get; set; } = new();
-    public List<InputEntry> ForDisplay(string id)
+    public List<InputEntry> ForDisplay(DisplayInfo display)
     {
-        if (!Displays.TryGetValue(id, out var list)) Displays[id] = list = new[] { 17, 18, 15 }.Select(code => new InputEntry { Code = code }).ToList();
+        if (!Displays.TryGetValue(display.Selector, out var list)) Displays[display.Selector] = list = (display.Inputs ?? new List<int> { 17, 18, 15 }).Select(code => new InputEntry { Code = code }).ToList();
         return list;
     }
     public static Settings Load()

@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 namespace MonitorSwitch;
 
 /// <summary>One display that answers DDC/CI, with the input sources it says it has.</summary>
-public sealed record MonitorInfo(int Index, string Name, uint Current, IReadOnlyList<uint> Inputs);
+public sealed record MonitorInfo(int Index, string Id, string Name, uint Current, IReadOnlyList<uint> Inputs);
 
 /// <summary>Reads and sets the input source (VCP code 0x60) over DDC/CI.</summary>
 public static class Ddc
@@ -31,7 +31,7 @@ public static class Ddc
     public static List<MonitorInfo> Query()
     {
         var result = new List<MonitorInfo>();
-        ForEachMonitor((index, monitor) =>
+        ForEachMonitor((index, id, monitor) =>
         {
             if (!GetVCPFeatureAndVCPFeatureReply(monitor.Handle, InputSource, IntPtr.Zero, out uint current, out _))
                 return;
@@ -41,18 +41,23 @@ public static class Ddc
                 ? list.Groups[1].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(v => Convert.ToUInt32(v, 16)).ToList()
                 : new List<uint> { 0x0F, 0x11, 0x12 };
             var model = Regex.Match(capabilities, @"model\(([^)]*)\)");
-            result.Add(new MonitorInfo(index, model.Success ? model.Groups[1].Value : monitor.Description, current & 0xFF, inputs));
+            result.Add(new MonitorInfo(index, id, model.Success ? model.Groups[1].Value : monitor.Description, current & 0xFF, inputs));
         });
         return result;
     }
 
     /// <summary>Asks the monitor with this index to show another input. False when it refuses the command.</summary>
-    public static bool SetInput(int monitorIndex, uint input)
+    public static bool SetInput(int monitorIndex, uint input) => SetInput((index, _) => index == monitorIndex, input);
+
+    /// <summary>The same for the monitor with this <see cref="MonitorInfo.Id"/>, whatever was plugged in or out since.</summary>
+    public static bool SetInput(string monitorId, uint input) => SetInput((_, id) => id == monitorId, input);
+
+    private static bool SetInput(Func<int, string, bool> isMonitor, uint input)
     {
         bool done = false;
-        ForEachMonitor((index, monitor) =>
+        ForEachMonitor((index, id, monitor) =>
         {
-            if (index == monitorIndex)
+            if (isMonitor(index, id))
                 done = SetVCPFeature(monitor.Handle, InputSource, input);
         });
         return done;
@@ -66,7 +71,7 @@ public static class Ddc
         return CapabilitiesRequestAndCapabilitiesReply(handle, text, length) ? text.ToString() : "";
     }
 
-    private static void ForEachMonitor(Action<int, PhysicalMonitor> action)
+    private static void ForEachMonitor(Action<int, string, PhysicalMonitor> action)
     {
         int index = 0;
         EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (screen, _, _, _) =>
@@ -78,8 +83,8 @@ public static class Ddc
                 return true;
             try
             {
-                foreach (var monitor in monitors)
-                    action(index++, monitor);
+                for (uint i = 0; i < count; i++)
+                    action(index++, DeviceId(screen, i), monitors[i]);
             }
             finally
             {
@@ -88,6 +93,47 @@ public static class Ddc
             return true;
         }, IntPtr.Zero);
     }
+
+    // \\?\DISPLAY#GSM7706#...: model and connection of a monitor.
+    private static string DeviceId(IntPtr screen, uint number)
+    {
+        var info = new ScreenInfo { Size = Marshal.SizeOf<ScreenInfo>() };
+        var device = new DisplayDevice { Size = Marshal.SizeOf<DisplayDevice>() };
+        const uint interfaceName = 1;
+        return GetMonitorInfo(screen, ref info) && EnumDisplayDevices(info.Device, number, ref device, interfaceName) && device.Id.Length > 0
+            ? device.Id : $"{info.Device}#{number}";
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct ScreenInfo
+    {
+        public int Size;
+        public int Left, Top, Right, Bottom, WorkLeft, WorkTop, WorkRight, WorkBottom;
+        public uint Flags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+        public string Device;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct DisplayDevice
+    {
+        public int Size;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+        public string Name;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+        public string Description;
+        public uint Flags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+        public string Id;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+        public string Key;
+    }
+
+    [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW", CharSet = CharSet.Unicode)]
+    private static extern bool GetMonitorInfo(IntPtr monitor, ref ScreenInfo info);
+
+    [DllImport("user32.dll", EntryPoint = "EnumDisplayDevicesW", CharSet = CharSet.Unicode)]
+    private static extern bool EnumDisplayDevices(string device, uint number, ref DisplayDevice result, uint flags);
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct PhysicalMonitor
