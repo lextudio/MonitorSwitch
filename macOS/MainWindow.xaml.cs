@@ -21,7 +21,8 @@ public partial class MainWindow : Window
         InitializeComponent();
         PlatformText.Text = $"MonitorSwitch {PeerUpdate.ThisVersion}  ·  {MachineName}";
         SourceInitialized += (_, _) => WindowsTray.Attach(this);
-        Loaded += async (_, _) => { MacWindowChrome.Apply(); await RefreshAsync(); StartPeers(); WatchDisplays(); StartTablets(); Started(); };
+        Loaded += async (_, _) => { MacWindowChrome.Apply(Title); await RefreshAsync(); StartPeers(); WatchDisplays(); StartTablets(); Started(); };
+        Activated += (_, _) => MacWindowChrome.Apply(Title);
         Closed += (_, _) => StopPeers();
     }
 
@@ -138,11 +139,18 @@ internal static class MacWindowChrome
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern IntPtr StringFromUtf8(IntPtr receiver, IntPtr selector, string value);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern IntPtr Color(IntPtr receiver, IntPtr selector, double red, double green, double blue, double alpha);
 
-    public static void Apply()
+    /// <summary>Lets the title bar look like a part of the window with this title, whether or not it is the one in front: after an update
+    /// the program starts behind the others.</summary>
+    public static void Apply(string title)
     {
         if (!OperatingSystem.IsMacOS()) return;
         IntPtr app = Send(objc_getClass("NSApplication"), sel_registerName("sharedApplication"));
-        IntPtr window = Send(app, sel_registerName("keyWindow"));
+        IntPtr windows = Send(app, sel_registerName("windows")), wanted = StringFromUtf8(objc_getClass("NSString"), sel_registerName("stringWithUTF8String:"), title), window = IntPtr.Zero;
+        for (nint i = 0, count = Send(windows, sel_registerName("count")); i < count && window == IntPtr.Zero; i++)
+        {
+            IntPtr one = SendObject(windows, sel_registerName("objectAtIndex:"), i);
+            if ((byte)SendObject(Send(one, sel_registerName("title")), sel_registerName("isEqualToString:"), wanted) != 0) window = one;
+        }
         if (window == IntPtr.Zero) return;
         IntPtr name = StringFromUtf8(objc_getClass("NSString"), sel_registerName("stringWithUTF8String:"), "NSAppearanceNameAqua");
         IntPtr appearance = SendObject(objc_getClass("NSAppearance"), sel_registerName("appearanceNamed:"), name);

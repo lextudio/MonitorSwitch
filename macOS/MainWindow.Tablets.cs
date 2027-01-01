@@ -30,6 +30,9 @@ public partial class MainWindow
         if (!OperatingSystem.IsMacOS()) return;
         tabletFinder = new TabletFinder(() => Dispatcher.BeginInvoke(TabletsChanged));
         Closing += CloseWithTablet;
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
+        timer.Tick += ReturnToTablet;
+        timer.Start();
         TabletsChanged();
         WatchPermissions();
     }
@@ -43,6 +46,23 @@ public partial class MainWindow
             && tablets.FirstOrDefault(tablet => tablet.Id == settings.TabletInUse && before.All(other => other.Id != tablet.Id)) is { } back) UseTablet(back);
         peers?.Update(now: true);
         Render();
+    }
+
+    // The tablet keeps the place for the computer it showed, and no other one gets it: so this one has to come back when the connection
+    // was lost for longer. It looks first whether the tablet answers, so that the line at the bottom stays as it is until then.
+    private async void ReturnToTablet(object? sender, EventArgs e)
+    {
+        bool IsWanted(Tablet tablet) => !closing && !installing && !tabletBusy && !movingTablet && ScreenAllowed()
+            && tabletSession is { State: TabletState.Ended, IsLost: true } && settings.TabletInUse == tablet.Id && tablets.Contains(tablet);
+        if (tabletSession?.Tablet.Id is not { } id || tablets.FirstOrDefault(tablet => tablet.Id == id) is not { } tablet || !IsWanted(tablet)) return;
+        try
+        {
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            using var client = new System.Net.Sockets.TcpClient();
+            await client.ConnectAsync(tablet.Host, tablet.Port, limit.Token);
+        }
+        catch (Exception exception) when (exception is System.Net.Sockets.SocketException or OperationCanceledException) { return; }
+        if (IsWanted(tablet)) UseTablet(tablet);
     }
 
     private static bool ScreenAllowed() => TestTablet.DrawnPicture || ScreenRecorder.IsAllowed;
@@ -79,6 +99,8 @@ public partial class MainWindow
     private void TellNotMoved(Tablet tablet, string name, string problem)
     {
         Status.Text = problem;
+        moving.RemoveWhere(key => key.StartsWith(tablet.Id + "|")); // not while the message waits
+        Render();
         MessageBox.Show(this, problem, $"{tablet.Name} 没有切到 {name}", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
@@ -107,7 +129,8 @@ public partial class MainWindow
                 }
             }
             if (to == null) Status.Text = TabletStatus(tablet);
-            else Status.Text = taken.Problem.Length > 0 && !own && from == null ? taken.Problem : $"{tablet.Name} 已切到 {name}。";
+            else if (taken.Problem.Length > 0 && !own && from == null) TellNotMoved(tablet, name, taken.Problem);
+            else Status.Text = $"{tablet.Name} 已切到 {name}。";
         }
         finally { movingTablet = false; }
     }
@@ -204,7 +227,7 @@ public partial class MainWindow
         ? session.State switch
         {
             TabletState.Connecting => session.Problem.Length > 0 ? session.Problem + "正在重新连接…" : $"正在连接 {tablet.Name}…",
-            TabletState.Waiting => session.HolderName.Length > 0 ? $"{tablet.Name} 正在显示 {session.HolderName}。在 {session.HolderName} 上断开，或在平板上选择这台电脑。" : $"{tablet.Name} 把位置留给了另一台现在不在的电脑。请在平板的 Settings & Help › Playback 里，点 {MachineName} 旁边的 Grant。",
+            TabletState.Waiting => session.HolderName.Length > 0 ? $"{tablet.Name} 正在显示 {session.HolderName}。在 {session.HolderName} 上断开，或在平板上选择这台电脑。" : $"{tablet.Name} 把位置留给了另一台现在不在的电脑。打开那台电脑上的 MonitorSwitch，或者摇一摇平板打开 OpenDisplay 的设置，在 Playback 里点 {MachineName} 旁边的 Grant。",
             TabletState.Starting => session.Problem.Length > 0 ? session.Problem : "正在建立扩展屏幕…",
             _ => $"{tablet.Name} 是这台电脑的扩展屏幕，位置在“系统设置 › 显示器”里调整。",
         }

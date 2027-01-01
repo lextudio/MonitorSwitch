@@ -32,6 +32,27 @@ public partial class MainWindow
     /// <summary>A screen can show a computer. <see cref="Switch"/> is null when this computer cannot bring that about.</summary>
     private sealed record Connection(ScreenNode Screen, ComputerNode Computer, string Label, bool Active, Func<Task>? Switch, InputEntry? Entry) { public double X; }
 
+    // The connections that are being made now. The picture is often drawn anew meanwhile, so they are known by what they connect.
+    private readonly HashSet<string> moving = [];
+    private static string KeyOf(Connection connection) => $"{connection.Screen.Tablet?.Id ?? connection.Screen.Display!.Selector}|{connection.Computer.Key}|{connection.Label}";
+    private bool IsMoving(Connection connection) => !connection.Active && moving.Contains(KeyOf(connection));
+
+    /// <summary>Switches the screens of these connections and shows that meanwhile. A display and a tablet do not wait for each other.</summary>
+    private async Task SwitchAsync(IEnumerable<Connection> connections)
+    {
+        var all = connections.Where(connection => moving.Add(KeyOf(connection))).ToList();
+        if (all.Count == 0) return;
+        Render();
+        async Task OneByOne(IEnumerable<Connection> some)
+        {
+            foreach (var connection in some)
+                try { await connection.Switch!(); }
+                finally { moving.Remove(KeyOf(connection)); Render(); }
+        }
+        try { await Task.WhenAll(all.GroupBy(connection => connection.Screen.Tablet != null).Select(OneByOne).ToList()); }
+        finally { foreach (var connection in all) moving.Remove(KeyOf(connection)); }
+    }
+
     private (List<ScreenNode>, List<ComputerNode>) Connections()
     {
         var screens = new List<ScreenNode>();
@@ -82,7 +103,8 @@ public partial class MainWindow
             // A computer with another program for the tablet.
             if (session is { HolderName.Length: > 0, HolderId: { } holder } && online.All(peer => peer.Id != holder))
                 Connect(screen, Computer(holder, new Device(session.HolderName, "macOS", DeviceArt.FormOf(session.HolderName), false, false)), "扩展屏幕", true, null);
-        }        // The computers stand near their screens, so fewer wires cross.
+        }
+        // The computers stand near their screens, so fewer wires cross.
         var ordered = computers.Values.Select((computer, place) => (computer, place)).OrderBy(item => item.computer.Connections.Average(connection => screens.IndexOf(connection.Screen))).ThenBy(item => item.place).Select(item => item.computer).ToList();
         return (screens, ordered);
     }
@@ -108,7 +130,7 @@ public partial class MainWindow
             Canvas.SetLeft(element, center - elementWidth / 2); Canvas.SetTop(element, top);
             canvas.Children.Add(element);
         }
-        var wires = new WireDiagram(width, cardTop - TagHeight / 2, screens.Select((screen, lane) => new WireDiagram.Group(screen.Color, screen.Center, WireTop + 24 + lane * LaneHeight, screen.Connections.Select(connection => new WireDiagram.Wire(connection.X, connection.Active, Explain(connection), async () => await UseConnectionAsync(connection))).ToList())).ToList(), WireTop);
+        var wires = new WireDiagram(width, cardTop - TagHeight / 2, screens.Select((screen, lane) => new WireDiagram.Group(screen.Color, screen.Center, WireTop + 24 + lane * LaneHeight, screen.Connections.Select(connection => new WireDiagram.Wire(connection.X, connection.Active, IsMoving(connection), Explain(connection), async () => await UseConnectionAsync(connection))).ToList())).ToList(), WireTop);
         wires.SharedClick += () => Status.Text = "这一段是几台电脑共用的。请点靠近电脑的那一段，或者电脑上面的接口。";
         canvas.Children.Add(wires);
         foreach (var screen in screens) Place(DrawScreen(screen), screen.Center, 0, ScreenSpace - 16);
@@ -145,6 +167,7 @@ public partial class MainWindow
             text.Children.Add(Centered(active.Computer.Device.Name, 14, FontWeights.SemiBold, "#FFFFFF"));
         }
         else text.Children.Add(Centered(node.Tablet != null ? "没有画面" : node.Display!.Current is int current ? InputName(current) : "当前接口未知", 13, FontWeights.SemiBold, "#FFFFFF"));
+        if (node.Connections.FirstOrDefault(IsMoving) is { } next) text.Children.Add(Centered($"正在切到 {next.Computer.Device.Name}…", 11, FontWeights.Normal, "#FFFFFF", new Thickness(0, 5, 0, 0)));
         bool tablet = node.Tablet != null;
         bool upright = tablet && PanelOf(node.Tablet!) is { } held && held.Height > held.Width;
         var face = new Border { CornerRadius = new CornerRadius(5), Background = tablet && active == null ? Brush("#8A94A6") : Brush(node.Color), Child = text };
@@ -191,7 +214,7 @@ public partial class MainWindow
             ToolTip = others.Count > 0 ? $"把 {string.Join("、", others.Select(connection => connection.Screen.Name))} 切给 {device.Name}" : $"{device.Name} 没有可以切换的屏幕",
         };
         System.Windows.Automation.AutomationProperties.SetName(card, device.Name);
-        card.Click += async (_, _) => { foreach (var connection in others) await connection.Switch!(); };
+        card.Click += async (_, _) => await SwitchAsync(others);
         return card;
     }
 
@@ -203,7 +226,7 @@ public partial class MainWindow
 
     private async Task UseConnectionAsync(Connection connection)
     {
-        if (!connection.Active && connection.Switch != null) await connection.Switch();
+        if (!connection.Active && connection.Switch != null) await SwitchAsync([connection]);
         else Status.Text = Explain(connection) + "。";
     }
 

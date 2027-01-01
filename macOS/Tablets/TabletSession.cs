@@ -46,6 +46,8 @@ internal sealed class TabletSession
     public TabletState State { get; private set; } = TabletState.Connecting;
     /// <summary>Why it ended or is not shown; empty when all is well.</summary>
     public string Problem { get; private set; } = "";
+    /// <summary>It ended because the tablet was gone or slept, so another one can go on later.</summary>
+    public bool IsLost { get; private set; }
     /// <summary>The id of the computer the tablet shows, as far as known.</summary>
     public string? HolderId => holder;
     /// <summary>The name of the other computer the tablet shows; empty for none or unknown.</summary>
@@ -100,35 +102,38 @@ internal sealed class TabletSession
         long lost = Environment.TickCount64;
         while (!stop.IsCancellationRequested)
         {
-            bool final = false;
+            bool final = false, failed = false;
             try
             {
                 using var link = await TabletLink.ConnectAsync(Tablet, stop.Token);
                 try { talking = link; final = await TalkAsync(link); }
+                catch (Exception exception) when (!IsLoss(exception)) { failed = true; throw; }
                 finally
                 {
                     talking = null;
                     await EndPictureAsync();
                     // Without this the tablet would keep the place for this computer.
-                    if (stop.IsCancellationRequested && holder == ownId) link.Send(new JsonObject { ["type"] = "token", ["action"] = "release" });
+                    if ((stop.IsCancellationRequested || failed) && holder == ownId) link.Send(new JsonObject { ["type"] = "token", ["action"] = "release" });
                     if (panel != null) lost = Environment.TickCount64;
                     await link.CloseAsync();
                 }
                 problem = "平板结束了连接。";
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested) { break; }
-            catch (Exception exception) when (exception is IOException or SocketException or OperationCanceledException or ObjectDisposedException)
+            catch (Exception exception) when (IsLoss(exception))
             {
                 problem = panel == null ? $"连不上 {Tablet.Name}。请在平板上打开 OpenDisplay。" : $"和 {Tablet.Name} 的连接断了。";
             }
             catch (Exception exception) { (problem, final) = (exception.Message, true); }
-            if (final || Environment.TickCount64 - lost > GiveUp.TotalMilliseconds) break;
+            if (final || Environment.TickCount64 - lost > GiveUp.TotalMilliseconds) { IsLost = !failed; break; }
             panel = null;
             Become(TabletState.Connecting, problem);
             try { await Task.Delay(1000, stop.Token); } catch (OperationCanceledException) { break; }
         }
         Become(TabletState.Ended, stop.IsCancellationRequested ? "" : problem);
     }
+
+    private static bool IsLoss(Exception exception) => exception is IOException or SocketException or OperationCanceledException or ObjectDisposedException;
 
     /// <summary>True when the tablet does not want another connection.</summary>
     private async Task<bool> TalkAsync(TabletLink link)

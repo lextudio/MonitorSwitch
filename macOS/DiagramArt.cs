@@ -14,7 +14,8 @@ internal sealed class WireDiagram : FrameworkElement
     /// <param name="Start">Where the wires leave the screen.</param>
     /// <param name="Lane">The height at which they go across.</param>
     public sealed record Group(string Color, double Start, double Lane, List<Wire> Wires);
-    public sealed record Wire(double End, bool Active, string Tip, Action Click);
+    /// <param name="Moving">The screen is being switched to it, which takes some seconds: the wire flows from the computer to the screen.</param>
+    public sealed record Wire(double End, bool Active, bool Moving, string Tip, Action Click);
 
     public const string Ground = "#E8EDF7";
     private readonly double top, bottom;
@@ -25,7 +26,14 @@ internal sealed class WireDiagram : FrameworkElement
     public event Action? SharedClick;
 
     public WireDiagram(double width, double bottom, List<Group> groups, double top)
-        => (Width, Height, this.bottom, this.groups, this.top) = (width, bottom, bottom, groups, top);
+    {
+        (Width, Height, this.bottom, this.groups, this.top) = (width, bottom, bottom, groups, top);
+        if (!groups.Any(group => group.Wires.Any(wire => wire.Moving))) return;
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(33) };
+        timer.Tick += (_, _) => InvalidateVisual();
+        Loaded += (_, _) => timer.Start();
+        Unloaded += (_, _) => timer.Stop();
+    }
 
     // A wire going down from a screen must not hide in one of another screen that ends right below.
     private double Start(Group group)
@@ -93,7 +101,17 @@ internal sealed class WireDiagram : FrameworkElement
             DrawThin(group);
         }
         foreach (var group in groups) Draw(group, true, DeviceArt.Brush(group.Color), 5);
-        if (under is { Active: false } && groups.First(group => group.Wires.Contains(under)) is { } pointed)
+        foreach (var group in groups)
+            foreach (var wire in group.Wires.Where(wire => wire.Moving))
+            {
+                // By the clock, so that it goes on evenly when the whole picture is made anew meanwhile.
+                const double thick = 5, dash = 2.4;
+                var flow = new DashStyle([dash, dash], Environment.TickCount64 % 600 / 600.0 * dash * 2);
+                var way = Path(Start(group), group.Lane, wire.End);
+                drawing.DrawGeometry(null, new Pen(DeviceArt.Brush(DeviceArt.Mix(group.Color, Ground)), thick) { LineJoin = PenLineJoin.Round }, way);
+                drawing.DrawGeometry(null, new Pen(DeviceArt.Brush(group.Color), thick) { LineJoin = PenLineJoin.Round, DashStyle = flow, DashCap = PenLineCap.Flat }, way);
+            }
+        if (under is { Active: false, Moving: false } && groups.First(group => group.Wires.Contains(under)) is { } pointed)
             drawing.DrawGeometry(null, new Pen(DeviceArt.Brush(pointed.Color), 3.5) { LineJoin = PenLineJoin.Round }, Path(Start(pointed), pointed.Lane, under.End));
     }
     private StreamGeometry Path(double start, double lane, double end)
