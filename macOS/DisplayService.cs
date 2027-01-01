@@ -19,6 +19,15 @@ internal static class DisplayService
     // Talking DDC/CI takes up to some seconds, so it never runs on the UI thread.
     public static Task<List<DisplayInfo>> ListAsync() => TestDisplay.File != null ? Task.FromResult(TestDisplay.List()) : OperatingSystem.IsWindows() ? Task.Run(ListWindows) : ListMacAsync();
 
+    /// <summary>The selectors of the displays <see cref="ListAsync"/> would find now: quick enough to ask again and again.</summary>
+    public static async Task<List<string>> SelectorsAsync()
+    {
+        if (TestDisplay.File != null) return TestDisplay.List().Select(display => display.Selector).ToList();
+        if (OperatingSystem.IsWindows()) return await Task.Run(Ddc.Ids);
+        try { return DisplayInfo.Parse(await M1Ddc.RunAsync("display", "list", "detailed")).Select(display => display.Selector).ToList(); }
+        catch (Exception) { return []; }
+    }
+
     /// <summary>The name of this computer in a test; null otherwise.</summary>
     public static string? TestName => TestDisplay.Name;
 

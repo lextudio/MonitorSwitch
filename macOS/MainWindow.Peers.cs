@@ -87,9 +87,9 @@ public partial class MainWindow
     }
 
     // A display that shows another computer names that one's input, so the last good answer is kept.
-    private void LearnOwnInputs()
+    private void LearnOwnInputs(IEnumerable<DisplayInfo> found)
     {
-        foreach (var display in displays)
+        foreach (var display in found)
         {
             bool taken = !display.OwnInputSure && settings.ForDisplay(display).Any(entry => entry.Code == display.OwnInput && entry.PeerSure);
             if (display.OwnInput is int own && !taken) settings.OwnInputs[display.Selector] = own;

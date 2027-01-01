@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- The computers in a network tell each other this: raise it with every release. -->
-    <Version>1.3.0</Version>
+    <Version>1.3.1</Version>
     <ApplicationIcon>../MonitorSwitch.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>

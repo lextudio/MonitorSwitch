@@ -11,17 +11,18 @@ namespace MonitorSwitch.Mac;
 internal static class TestDisplay
 {
 #if DEBUG
-    private sealed record State(int Current, List<int> Inputs, List<int> NoSignal, List<string> Deaf);
+    private sealed record State(int Current, List<int> Inputs, List<int> NoSignal, List<string> Deaf, List<string>? Unplugged = null);
 
     public static string? File => Environment.GetEnvironmentVariable("MONITORSWITCH_TEST");
     public static string? Name => Environment.GetEnvironmentVariable("MONITORSWITCH_TEST_NAME");
     private static int? Own => int.TryParse(Environment.GetEnvironmentVariable("MONITORSWITCH_TEST_OWN"), out int own) ? own : null;
+    private static bool Unplugged => Load().Unplugged?.Contains(Name ?? "") == true;
     private static State Load() => JsonSerializer.Deserialize<State>(System.IO.File.ReadAllText(File!))!;
 
-    public static List<DisplayInfo> List() => Own == null ? [] :
+    public static List<DisplayInfo> List() => Own == null || Unplugged ? [] :
         [new DisplayInfo { Name = "Test display", Selector = "test", Manufacturer = "VSC", PeerKey = "5A63-0000", Serial = "1", Inputs = Load().Inputs, Read = Read(), CanControl = Read() != null, OwnInput = Own, OwnInputSure = true }];
 
-    public static int? Read() => Own == null || Load().Deaf.Contains(Name ?? "") ? null : Load().Current;
+    public static int? Read() => Own == null || Unplugged || Load().Deaf.Contains(Name ?? "") ? null : Load().Current;
 
     public static void Set(int input)
     {

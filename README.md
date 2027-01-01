@@ -20,6 +20,7 @@ Version 1.3.0 was tested on Windows, with several copies of the program that pla
 
 - **Windows** lists the inputs the monitor reports. A minimized window goes to the tray; click the icon to bring it back.
 - **macOS** uses [m1ddc](https://github.com/waydabber/m1ddc). Whether it works depends on the monitor, Mac, adapter and port; Intel Macs are not supported. The first HDMI 1, HDMI 2 and DisplayPort 1 entries are common codes, not ports detected on your monitor.
+- A display connected while MonitorSwitch runs appears by itself within about 15 seconds. One that is unplugged stays in the list until you click `刷新显示器` or start the program again.
 - After a switch it looks whether the monitor stayed on that input, and says so if not. Some monitors return by themselves when the chosen input has no signal.
 
 ### One computer switches each display

@@ -46,6 +46,17 @@ public static class Ddc
         return result;
     }
 
+    /// <summary>The <see cref="MonitorInfo.Id"/> of every monitor <see cref="Query"/> would list, without the slow question for its inputs.</summary>
+    public static List<string> Ids()
+    {
+        var result = new List<string>();
+        ForEachMonitor((index, id, monitor) =>
+        {
+            if (GetVCPFeatureAndVCPFeatureReply(monitor.Handle, InputSource, IntPtr.Zero, out _, out _)) result.Add(id);
+        });
+        return result;
+    }
+
     /// <summary>The input the monitor with this <see cref="MonitorInfo.Id"/> shows now; null when it does not answer.</summary>
     public static uint? ReadInput(string monitorId)
     {

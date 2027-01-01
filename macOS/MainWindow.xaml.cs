@@ -52,7 +52,7 @@ public partial class MainWindow : Window
             var found = await DisplayService.ListAsync();
             displays.RemoveAll(display => !display.IsRemote || found.Any(other => IsSame(other, display.PeerKey, display.SerialHash)));
             displays.InsertRange(0, found);
-            LearnOwnInputs();
+            LearnOwnInputs(displays);
             foreach (var display in found) TakeOver(display, display.Read);
             selectedDisplay = displays.FirstOrDefault(d => d.Selector == previous) ?? displays.FirstOrDefault();
             SyncDisplays();

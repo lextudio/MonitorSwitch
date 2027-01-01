@@ -132,7 +132,36 @@ public partial class MainWindow
         Render();
     }
 
-    /// <summary>Notices when somebody uses the buttons of a display, or when it can no longer be reached.</summary>
+    /// <summary>
+    /// Adds the displays that were connected since the last look. Those known already stay as they are, also when they do not
+    /// answer: what they show now need not be this computer, and one that is switched away can be missing in the list.
+    /// </summary>
+    private async Task FindNewDisplaysAsync()
+    {
+        // One that has never answered counts as new too: nothing is known about it yet.
+        bool IsNew(string selector) => displays.All(display => display.Selector != selector || display.Read == null && display.OwnInput == null);
+        if (!(await DisplayService.SelectorsAsync()).Any(IsNew)) return;
+        var listed = await DisplayService.ListAsync();
+        if (busy || installing) return;
+        // A display just connected can be deaf for a moment. Without an answer nothing tells the input of this computer, so it waits for the next look.
+        var found = listed.Where(display => IsNew(display.Selector) && display.Read != null).ToList();
+        if (found.Count == 0) return;
+        // The same display can have been known from another computer, or at another port of this one.
+        displays.RemoveAll(display => found.Any(other => other.Selector == display.Selector)
+            || listed.All(other => other.Selector != display.Selector) && found.Any(other => IsSame(other, display.PeerKey, display.SerialHash)));
+        displays.InsertRange(0, found);
+        LearnOwnInputs(found);
+        foreach (var display in found) TakeOver(display, display.Read);
+        if (selectedDisplay == null || !displays.Contains(selectedDisplay)) selectedDisplay = found[0];
+        SyncDisplays();
+        LearnFromPeers();
+        Save();
+        Render();
+        peers?.Update(now: true);
+        Status.Text = DisplayStatus();
+    }
+
+    /// <summary>Notices a display that is connected, when somebody uses the buttons of one, or when one can no longer be reached.</summary>
     private void WatchDisplays()
     {
         if (watchTimer != null) return;
@@ -143,6 +172,8 @@ public partial class MainWindow
             watching = true;
             try
             {
+                await FindNewDisplaysAsync();
+                if (busy || installing) return;
                 bool changed = false;
                 foreach (var display in displays.Where(display => !display.IsRemote).ToList())
                 {
