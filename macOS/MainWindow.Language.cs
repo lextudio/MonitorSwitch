@@ -18,7 +18,7 @@ public partial class MainWindow
     private void ShowLanguage()
     {
         var content = new StackPanel { Orientation = Orientation.Horizontal };
-        var sign = Pictogram.Translate.Draw(16, "#596579");
+        var sign = Pictogram.Translate.Draw(16, "#424245");
         sign.Margin = new Thickness(0, 0, 6, 0);
         content.Children.Add(sign);
         content.Children.Add(new TextBlock { Text = Texts.Languages.First(language => language.Code == Texts.Language).Name, VerticalAlignment = VerticalAlignment.Center });

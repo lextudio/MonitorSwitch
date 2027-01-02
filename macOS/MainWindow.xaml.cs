@@ -25,8 +25,14 @@ public partial class MainWindow : Window
         Tell(Texts.Say("Window.Looking"));
         ShowLanguage();
         SourceInitialized += (_, _) => WindowsTray.Attach(this);
-        Loaded += async (_, _) => { KeepChrome(); // Not longer: an update that does not start soon is taken back.
-            await Task.WhenAny(PutBackAsync(), Task.Delay(4000)); await RefreshAsync(); StartPeers(); WatchDisplays(); WatchReleases(); StartTablets(); Started(); };
+        Loaded += async (_, _) =>
+        {
+            KeepChrome();
+            // Not longer: an update that does not start soon is taken back.
+            await Task.WhenAny(PutBackAsync(), Task.Delay(4000));
+            await RefreshAsync();
+            StartPeers(); WatchDisplays(); WatchReleases(); StartTablets(); Started();
+        };
         Closed += (_, _) => StopPeers();
     }
 
@@ -122,7 +128,7 @@ internal static class MacWindowChrome
         IntPtr name = StringFromUtf8(objc_getClass("NSString"), sel_registerName("stringWithUTF8String:"), "NSAppearanceNameAqua");
         IntPtr appearance = SendObject(objc_getClass("NSAppearance"), sel_registerName("appearanceNamed:"), name);
         SetObject(window, sel_registerName("setAppearance:"), appearance);
-        IntPtr color = Color(objc_getClass("NSColor"), sel_registerName("colorWithSRGBRed:green:blue:alpha:"), 238.0 / 255, 240.0 / 255, 245.0 / 255, 1);
+        IntPtr color = Color(objc_getClass("NSColor"), sel_registerName("colorWithSRGBRed:green:blue:alpha:"), 245.0 / 255, 245.0 / 255, 247.0 / 255, 1);
         SetObject(window, sel_registerName("setBackgroundColor:"), color);
         SendBool(window, sel_registerName("setTitlebarAppearsTransparent:"), true);
         SendUnsigned(window, sel_registerName("setTitleVisibility:"), 1);

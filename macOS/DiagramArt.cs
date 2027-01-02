@@ -20,7 +20,7 @@ internal sealed class WireDiagram : FrameworkElement
     /// <param name="Quiet">Drawn only when it is in use or asked for, as there would be too many.</param>
     public sealed record Wire(object Screen, object Computer, double End, bool Active, bool Moving, bool Ready, bool Quiet, string Tip, Action Click);
 
-    public const string Ground = "#E8EDF7";
+    public const string Ground = "#F5F5F7";
     private readonly List<Group> groups;
     private Wire? under;
     private Func<Wire, bool>? asked;

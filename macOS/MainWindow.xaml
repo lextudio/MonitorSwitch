@@ -3,11 +3,11 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:MonitorSwitch.Mac"
         Title="MonitorSwitch" Width="1000" Height="740" MinWidth="740" MinHeight="540"
-        Background="#F7F7FA" FontFamily="Helvetica Neue, Segoe UI" Foreground="#222633">
+        Background="#FFFFFF" FontFamily="Helvetica Neue, Segoe UI" Foreground="#1D1D1F">
     <Window.Resources>
         <Style TargetType="Button">
-            <Setter Property="Background" Value="#E4E8F0"/>
-            <Setter Property="Foreground" Value="#596579"/>
+            <Setter Property="Background" Value="#E8E8ED"/>
+            <Setter Property="Foreground" Value="#424245"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
@@ -27,7 +27,7 @@
     </Window.Resources>
     <Grid>
         <Grid.ColumnDefinitions><ColumnDefinition Width="225"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-        <Border Grid.Column="0" Background="#EEF0F5" BorderBrush="#DFE2EA" BorderThickness="0,0,1,0">
+        <Border Grid.Column="0" Background="#F5F5F7" BorderBrush="#D2D2D7" BorderThickness="0,0,1,0">
             <DockPanel Margin="20,26,16,20">
                 <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
                     <StackPanel x:Name="PermissionList"/>
@@ -35,18 +35,18 @@
                     <Button x:Name="PeersButton" HorizontalContentAlignment="Left" Padding="12,9" Margin="0,0,0,8" Click="Peers_Click"/>
                     <Button x:Name="RefreshButton" Content="{local:Localize Window.Refresh}" HorizontalContentAlignment="Left" Padding="12,9" Click="Refresh_Click"/>
                     <Button x:Name="LanguageButton" HorizontalContentAlignment="Left" Padding="12,9" Margin="0,8,0,0" Click="Language_Click"/>
-                    <TextBlock x:Name="PlatformText" TextTrimming="CharacterEllipsis" FontSize="9" Foreground="#A0A6B2" Margin="4,18,0,0"/>
+                    <TextBlock x:Name="PlatformText" TextTrimming="CharacterEllipsis" FontSize="9" Foreground="#A1A1A6" Margin="4,18,0,0"/>
                 </StackPanel>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
                     <TextBlock Text="{local:Localize Window.Title}" FontSize="25" FontWeight="SemiBold" Margin="2,0,0,24"/>
-                    <TextBlock Text="{local:Localize Window.Computers}" FontSize="12" FontWeight="SemiBold" Foreground="#858C9B" Margin="3,0,0,10"/>
+                    <TextBlock Text="{local:Localize Window.Computers}" FontSize="12" FontWeight="SemiBold" Foreground="#86868B" Margin="3,0,0,10"/>
                     <StackPanel x:Name="PeerList"/>
                 </StackPanel></ScrollViewer>
             </DockPanel>
         </Border>
         <DockPanel Grid.Column="1" Margin="32,27,32,18">
-            <Border DockPanel.Dock="Bottom" BorderBrush="#E5E7ED" BorderThickness="0,1,0,0" Padding="0,12,0,0" Margin="0,12,0,0">
-                <TextBlock x:Name="Status" Foreground="#7E8695" FontSize="11" TextWrapping="Wrap"/>
+            <Border DockPanel.Dock="Bottom" BorderBrush="#D2D2D7" BorderThickness="0,1,0,0" Padding="0,12,0,0" Margin="0,12,0,0">
+                <TextBlock x:Name="Status" Foreground="#6E6E73" FontSize="11" TextWrapping="Wrap"/>
             </Border>
             <ContentControl x:Name="PageHost"/>
         </DockPanel>

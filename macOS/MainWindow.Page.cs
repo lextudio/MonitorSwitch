@@ -69,7 +69,7 @@ public partial class MainWindow
     private (Window, StackPanel) NewDialog(string title)
     {
         var panel = new StackPanel { Margin = new Thickness(24, 20, 24, 20) };
-        panel.Children.Add(new TextBlock { Text = title, FontSize = 19, FontWeight = FontWeights.SemiBold, Foreground = Brush("#242938"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 14) });
+        panel.Children.Add(new TextBlock { Text = title, FontSize = 19, FontWeight = FontWeights.SemiBold, Foreground = Brush("#1D1D1F"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 14) });
         var dialog = new Window
         {
             Title = title, Width = 420, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Owner = this, WindowStartupLocation = WindowStartupLocation.CenterOwner,
@@ -86,7 +86,7 @@ public partial class MainWindow
     {
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
         buttons.Children.Add(new Button { Content = Texts.Get("Button.Close"), IsCancel = true, Padding = new Thickness(18, 8, 18, 8), Margin = new Thickness(0, 0, 8, 0) });
-        var ok = new Button { Content = action, IsDefault = true, Padding = new Thickness(18, 8, 18, 8), Background = Brush("#3F74CB"), Foreground = Brushes.White };
+        var ok = new Button { Content = action, IsDefault = true, Padding = new Thickness(18, 8, 18, 8), Background = Brush("#0071E3"), Foreground = Brushes.White };
         ok.Click += async (_, _) =>
         {
             ok.IsEnabled = false;
@@ -98,7 +98,7 @@ public partial class MainWindow
         panel.Children.Add(buttons);
     }
 
-    private static TextBlock Caption(string text) => new() { Text = text, FontSize = 12, Foreground = Brush("#6F7888"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 5) };
-    private static TextBlock Note(string text) => new() { Text = text, FontSize = 12, Foreground = Brush("#596579"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 10) };
+    private static TextBlock Caption(string text) => new() { Text = text, FontSize = 12, Foreground = Brush("#6E6E73"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 5) };
+    private static TextBlock Note(string text) => new() { Text = text, FontSize = 12, Foreground = Brush("#424245"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 10) };
     private static TextBox Box(string text) => new() { Text = text, FontSize = 13, Padding = new Thickness(7, 6, 7, 6), Margin = new Thickness(0, 0, 0, 14) };
 }

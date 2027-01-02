@@ -19,7 +19,7 @@ public partial class MainWindow
         dialog.Width = 460;
         var list = new StackPanel();
         var answer = Note("");
-        answer.Foreground = Brush("#3F5F95");
+        answer.Foreground = Brush("#0066CC");
         answer.Visibility = Visibility.Collapsed;
         var close = new Button { Content = Texts.Get("Button.Close"), IsCancel = true, HorizontalAlignment = HorizontalAlignment.Right, Padding = new Thickness(18, 8, 18, 8), Margin = new Thickness(0, 10, 0, 0) };
         panel.Children.Add(list);
@@ -55,7 +55,7 @@ public partial class MainWindow
             bool done = steps.All(step => step.IsDone || step.CanSkip);
             if (done) answer.Visibility = Visibility.Collapsed; // the last step says it
             close.Content = done ? Texts.Get("Button.Done") : Texts.Get("Button.Close");
-            (close.Background, close.Foreground) = done ? (Brush("#3F74CB"), Brushes.White) : (Brush("#E4E8F0"), Brush("#596579"));
+            (close.Background, close.Foreground) = done ? (Brush("#0071E3"), Brushes.White) : (Brush("#E8E8ED"), Brush("#424245"));
         }
 
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -128,17 +128,17 @@ public partial class MainWindow
         var mark = new Border
         {
             Width = 24, Height = 24, CornerRadius = new CornerRadius(12), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 12, 0),
-            Background = Brush(step.IsDone ? "#3E8F60" : isNext ? "#3F74CB" : "#A9B5C9"),
+            Background = Brush(step.IsDone ? "#3E8F60" : isNext ? "#0071E3" : "#AEAEB2"),
             Child = new TextBlock { Text = step.IsDone ? "✓" : number.ToString(), FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
         };
         DockPanel.SetDock(mark, Dock.Left);
         row.Children.Add(mark);
         var text = new StackPanel();
-        text.Children.Add(new TextBlock { Text = step.Title, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Brush("#242938"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 3) });
-        text.Children.Add(new TextBlock { Text = step.Note, FontSize = 12, Foreground = Brush("#596579"), TextWrapping = TextWrapping.Wrap });
+        text.Children.Add(new TextBlock { Text = step.Title, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Brush("#1D1D1F"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 3) });
+        text.Children.Add(new TextBlock { Text = step.Note, FontSize = 12, Foreground = Brush("#424245"), TextWrapping = TextWrapping.Wrap });
         if (isNext && step.Do != null)
         {
-            var button = new Button { Content = working ? Texts.Get("Guide.Working") : step.Action, IsEnabled = !working, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(16, 7, 16, 7), Margin = new Thickness(0, 8, 0, 0), Background = Brush("#3F74CB"), Foreground = Brushes.White };
+            var button = new Button { Content = working ? Texts.Get("Guide.Working") : step.Action, IsEnabled = !working, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(16, 7, 16, 7), Margin = new Thickness(0, 8, 0, 0), Background = Brush("#0071E3"), Foreground = Brushes.White };
             button.Click += async (_, _) => await run();
             text.Children.Add(button);
         }

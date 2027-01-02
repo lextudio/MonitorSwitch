@@ -256,7 +256,7 @@ public partial class MainWindow
         panel.Children.Add(code);
         panel.Children.Add(Caption(Texts.Get("Pair.TypeOurs", peer.Name)));
         string own = update.PairingCode;
-        panel.Children.Add(new TextBlock { Text = $"{own[..4]} {own[4..8]} {own[8..]}", FontSize = 22, FontWeight = FontWeights.SemiBold, Foreground = Brush("#315C9F"), Margin = new Thickness(0, 0, 0, 4) });
+        panel.Children.Add(new TextBlock { Text = $"{own[..4]} {own[4..8]} {own[8..]}", FontSize = 22, FontWeight = FontWeights.SemiBold, Foreground = Brush("#0066CC"), Margin = new Thickness(0, 0, 0, 4) });
         var error = Note("");
         error.Foreground = Brush("#B4483C");
         panel.Children.Add(error);
@@ -290,9 +290,9 @@ public partial class MainWindow
             var text = new StackPanel();
             var name = new DockPanel();
             name.Children.Add(new System.Windows.Shapes.Ellipse { Width = 7, Height = 7, Fill = Brush("#4FAE74"), Margin = new Thickness(0, 1, 8, 0), VerticalAlignment = VerticalAlignment.Center });
-            name.Children.Add(new TextBlock { Text = peer.Name, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Brush("#4E5665"), TextTrimming = TextTrimming.CharacterEllipsis });
+            name.Children.Add(new TextBlock { Text = peer.Name, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Brush("#1D1D1F"), TextTrimming = TextTrimming.CharacterEllipsis });
             text.Children.Add(name);
-            text.Children.Add(new TextBlock { Text = $"{DeviceType.NameOf(peer.System)} · {peer.AppVersion} · {(IsPaired(peer) ? Texts.Get("Peer.Paired") : Texts.Get("Peer.Unpaired"))}", Foreground = Brush("#8C94A3"), FontSize = 11, Margin = new Thickness(15, 2, 0, 0) });
+            text.Children.Add(new TextBlock { Text = $"{DeviceType.NameOf(peer.System)} · {peer.AppVersion} · {(IsPaired(peer) ? Texts.Get("Peer.Paired") : Texts.Get("Peer.Unpaired"))}", Foreground = Brush("#86868B"), FontSize = 11, Margin = new Thickness(15, 2, 0, 0) });
             var button = new Button { Content = text, Padding = new Thickness(11, 7, 8, 8), Margin = new Thickness(0, 0, 0, 2), Background = System.Windows.Media.Brushes.Transparent, HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 ToolTip = (shares ? Texts.Get("Peer.Shares") : Texts.Get("Peer.SharesNone")) + Texts.Get("Peer.ClickToManage") };
             button.Click += (_, _) => Pair(peer);
@@ -314,6 +314,6 @@ public partial class MainWindow
             UpdateButton.ToolTip = Texts.Get("Update.PairFirstTip", newest.Name, newest.AppVersion, PeerUpdate.ThisVersion);
         }
         if (online.Count == 0)
-            PeerList.Children.Add(new TextBlock { Text = peers != null ? Texts.Get("Peer.NoneYet") : Texts.Get("Peer.Off"), TextWrapping = TextWrapping.Wrap, Foreground = Brush("#8C94A3"), FontSize = 12, Margin = new Thickness(11, 0, 8, 0) });
+            PeerList.Children.Add(new TextBlock { Text = peers != null ? Texts.Get("Peer.NoneYet") : Texts.Get("Peer.Off"), TextWrapping = TextWrapping.Wrap, Foreground = Brush("#86868B"), FontSize = 12, Margin = new Thickness(11, 0, 8, 0) });
     }
 }

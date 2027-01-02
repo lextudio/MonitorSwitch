@@ -8,7 +8,8 @@ namespace MonitorSwitch.Mac;
 public partial class MainWindow
 {
     private const double CardWidth = 150, CardSpace = 168, CardHeight = 136, ScreenSpace = 230, TitleHeight = 40, TagHeight = 24, LaneHeight = 15;
-    private static readonly string[] ScreenColors = ["#3F74CB", "#D9772B", "#2F9468", "#8A5FC4", "#C04A6B"];
+    // By eye after the first iMac, Bondi Blue, and the last iPhones, pink, ultramarine, sage and lavender; dark enough for white letters.
+    private static readonly string[] ScreenColors = ["#0088AA", "#DB5A92", "#5468D4", "#64904A", "#9A6BC4"];
 
     /// <summary>A screen of the picture. <see cref="Display"/> or <see cref="Tablet"/> is what it stands for.</summary>
     private sealed class ScreenNode
@@ -245,7 +246,7 @@ public partial class MainWindow
         var panel = new DockPanel();
         string text = screens.Count == 0 ? Texts.Get("Map.HintEmpty")
             : Texts.Get("Map.Hint") + (isMany ? Texts.Get("Map.HintMany") : Texts.Get("Map.HintFew")) + (isSingle ? Texts.Get("Map.HintSingle") : Texts.Get("Map.HintDrag"));
-        var hint = new TextBlock { Text = text, Foreground = Brush("#6F7888"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(1, 0, 0, 12) };
+        var hint = new TextBlock { Text = text, Foreground = Brush("#6E6E73"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(1, 0, 0, 12) };
         DockPanel.SetDock(hint, Dock.Top);
         panel.Children.Add(hint);
         // In a small window the picture gets smaller. Only with very many screens it would be too small to read.
@@ -298,18 +299,18 @@ public partial class MainWindow
     private FrameworkElement DrawNoScreen()
     {
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(22, 0, 22, 0) };
-        text.Children.Add(Centered(Texts.Get("Map.NoScreens"), 16, FontWeights.SemiBold, "#4A5568", new Thickness(0, 0, 0, 10)));
+        text.Children.Add(Centered(Texts.Get("Map.NoScreens"), 16, FontWeights.SemiBold, "#424245", new Thickness(0, 0, 0, 10)));
         foreach (string way in new[] { Texts.Get("Map.WayDisplay"), Texts.Get("Map.WayTablet") })
         {
-            var line = Centered(way, 12, FontWeights.Normal, "#6F7888", new Thickness(0, 0, 0, 5));
+            var line = Centered(way, 12, FontWeights.Normal, "#6E6E73", new Thickness(0, 0, 0, 5));
             line.TextWrapping = TextWrapping.Wrap;
             text.Children.Add(line);
         }
-        var connect = new Button { Content = Texts.Get("Map.ConnectTablet"), HorizontalAlignment = HorizontalAlignment.Center, Padding = new Thickness(18, 8, 18, 8), Margin = new Thickness(0, 10, 0, 0), Background = Brush("#3F74CB"), Foreground = Brushes.White };
+        var connect = new Button { Content = Texts.Get("Map.ConnectTablet"), HorizontalAlignment = HorizontalAlignment.Center, Padding = new Thickness(18, 8, 18, 8), Margin = new Thickness(0, 10, 0, 0), Background = Brush("#0071E3"), Foreground = Brushes.White };
         connect.Click += (_, _) => ShowGuide(settings.PeerId, MachineName);
         text.Children.Add(connect);
         var box = new Grid { Height = 180 };
-        box.Children.Add(new System.Windows.Shapes.Rectangle { RadiusX = 12, RadiusY = 12, Stroke = Brush("#A9B5C9"), StrokeThickness = 1.5, StrokeDashArray = [5, 4], Fill = Brush("#F3F6FB") });
+        box.Children.Add(new System.Windows.Shapes.Rectangle { RadiusX = 12, RadiusY = 12, Stroke = Brush("#AEAEB2"), StrokeThickness = 1.5, StrokeDashArray = [5, 4], Fill = Brush("#FAFAFC") });
         box.Children.Add(text);
         return box;
     }
@@ -325,8 +326,8 @@ public partial class MainWindow
         double whole = Math.Round(150 * scale);
         var panel = new StackPanel { Background = Brushes.Transparent, Height = TitleHeight + whole };
         var title = new StackPanel { Height = TitleHeight };
-        title.Children.Add(Centered(node.Name, 15, FontWeights.SemiBold, "#242938", new Thickness(0, isAbove ? 0 : 5, 0, 0)));
-        title.Children.Add(Centered(detail, 11, FontWeights.Normal, "#6F7888", new Thickness(0, 1, 0, 0)));
+        title.Children.Add(Centered(node.Name, 15, FontWeights.SemiBold, "#1D1D1F", new Thickness(0, isAbove ? 0 : 5, 0, 0)));
+        title.Children.Add(Centered(detail, 11, FontWeights.Normal, "#6E6E73", new Thickness(0, 1, 0, 0)));
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 8, 0) };
         if (active != null)
         {
@@ -339,15 +340,15 @@ public partial class MainWindow
         if (node.Connections.FirstOrDefault(IsMoving) is { } next) text.Children.Add(Centered(Texts.Get("Map.Moving", next.Computer.Device.Name), 11, FontWeights.Normal, "#FFFFFF", new Thickness(0, 5 * scale, 0, 0)));
         bool tablet = node.Tablet != null;
         bool upright = tablet && PanelOf(node.Tablet!) is { } held && held.Height > held.Width;
-        var face = new Border { CornerRadius = new CornerRadius(5), Background = tablet && active == null ? Brush("#8A94A6") : Brush(node.Color), Child = text };
+        var face = new Border { CornerRadius = new CornerRadius(5), Background = tablet && active == null ? Brush("#8E8E93") : Brush(node.Color), Child = text };
         // All screens of a side end on one line, where their wires begin.
         var body = new StackPanel { Height = whole };
         double wide = Math.Round((tablet ? upright ? 112 : 168 : 226) * scale), high = Math.Round((tablet ? upright ? 150 : 128 : 135) * scale);
-        body.Children.Add(new Border { Height = high, Width = wide, Margin = new Thickness(0, isAbove ? whole - high - (tablet ? 0 : Math.Round(15 * scale)) : 0, 0, 0), Padding = new Thickness(tablet ? 8 * scale : 5 * scale), CornerRadius = new CornerRadius((tablet ? 13 : 9) * scale), Background = Brush("#3F4A5E"), HorizontalAlignment = HorizontalAlignment.Center, Child = face });
+        body.Children.Add(new Border { Height = high, Width = wide, Margin = new Thickness(0, isAbove ? whole - high - (tablet ? 0 : Math.Round(15 * scale)) : 0, 0, 0), Padding = new Thickness(tablet ? 8 * scale : 5 * scale), CornerRadius = new CornerRadius((tablet ? 13 : 9) * scale), Background = Brush("#1D1D1F"), HorizontalAlignment = HorizontalAlignment.Center, Child = face });
         if (!tablet)
         {
-            body.Children.Add(new Border { Width = 24 * scale, Height = Math.Round(15 * scale) - 4, Background = Brush("#AEB9CC"), HorizontalAlignment = HorizontalAlignment.Center });
-            body.Children.Add(new Border { Width = 82 * scale, Height = 4, CornerRadius = new CornerRadius(2), Background = Brush("#9EABC1"), HorizontalAlignment = HorizontalAlignment.Center });
+            body.Children.Add(new Border { Width = 24 * scale, Height = Math.Round(15 * scale) - 4, Background = Brush("#D1D1D6"), HorizontalAlignment = HorizontalAlignment.Center });
+            body.Children.Add(new Border { Width = 82 * scale, Height = 4, CornerRadius = new CornerRadius(2), Background = Brush("#C7C7CC"), HorizontalAlignment = HorizontalAlignment.Center });
         }
         foreach (var part in isAbove ? new[] { title, body } : [body, title]) panel.Children.Add(part);
         if (node.Display is { } shown)
@@ -381,19 +382,21 @@ public partial class MainWindow
     {
         var device = computer.Device;
         bool shown = computer.Connections.Any(connection => connection.Active);
+        // Silver, and in use the color of the screen it has: the display before the tablet.
+        string body = computer.Connections.Where(connection => connection.Active).OrderBy(connection => connection.Screen.Tablet != null).FirstOrDefault()?.Screen.Color is { } color ? DeviceArt.Mix(color, "#FFFFFF") : "#E3E4E6";
         var content = new StackPanel();
-        content.Children.Add((device.Type == DeviceType.Unknown ? Pictogram.Unknown : DeviceArt.IconOf(device.Form)).Draw(66, shown ? "#3F4E66" : "#66738A"));
-        var name = Centered(device.Name, 13, FontWeights.SemiBold, "#3F4C63");
+        content.Children.Add((device.Type == DeviceType.Unknown ? Pictogram.Unknown : DeviceArt.IconOf(device.Form)).Draw(66, shown ? "#1D1D1F" : "#86868B", body));
+        var name = Centered(device.Name, 13, FontWeights.SemiBold, "#1D1D1F");
         var line = new DockPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 3, 0, 1) };
         if (DeviceArt.IconOfSystem(device.Type) is { } system)
         {
-            var sign = system.Draw(16, shown ? "#3F74CB" : "#66738A");
+            var sign = system.Draw(16, shown ? "#1D1D1F" : "#86868B");
             sign.Margin = new Thickness(0, 0, 4, 0);
             line.Children.Add(sign);
         }
         line.Children.Add(name);
         content.Children.Add(line);
-        content.Children.Add(Centered(device.Mine ? computer.Connections.Count > 0 ? Texts.Get("Map.ThisComputer") : Texts.Get("Map.ThisComputerConnect") : device.Online ? Texts.Get("Map.Online") : " ", 11, FontWeights.Normal, device.Online ? "#3E8F60" : "#6F7F98"));
+        content.Children.Add(Centered(device.Mine ? computer.Connections.Count > 0 ? Texts.Get("Map.ThisComputer") : Texts.Get("Map.ThisComputerConnect") : device.Online ? Texts.Get("Map.Online") : " ", 11, FontWeights.Normal, device.Online ? "#3E8F60" : "#6E6E73"));
         var others = computer.Connections.Where(connection => !connection.Active && connection.Switch != null).DistinctBy(connection => connection.Screen).ToList();
         // The guide is for this computer and the paired ones, which have their id as the key.
         bool canGuide = device.Mine || PairedOnline().Any(peer => peer.Id == computer.Key);
@@ -402,7 +405,7 @@ public partial class MainWindow
         var card = new Button
         {
             Content = content, Height = CardHeight, Padding = new Thickness(7, 14, 7, 14), HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Background = Brush(shown ? "#FFFFFF" : "#F3F6FB"), BorderBrush = Brush(shown ? "#8795AE" : "#D5DDEA"), BorderThickness = new Thickness(shown ? 2 : 1),
+            Background = Brush(shown ? "#FFFFFF" : "#FAFAFC"), BorderBrush = Brush(shown ? "#86868B" : "#D2D2D7"), BorderThickness = new Thickness(shown ? 2 : 1),
             ToolTip = needsGuide ? Texts.Get("Map.TipGuide", device.Name) : others.Count > 0 ? Texts.Get("Map.TipSwitch", Texts.List(others.Select(connection => connection.Screen.Name)), device.Name) : computer.Connections.Count > 0 ? Texts.Get("Map.TipNothing", device.Name) : Texts.Get("Map.TipUnconnected", device.Name),
         };
         System.Windows.Automation.AutomationProperties.SetName(card, device.Name);
