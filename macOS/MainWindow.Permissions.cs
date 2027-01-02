@@ -132,7 +132,13 @@ public partial class MainWindow
     {
         if (returning) return;
         returning = true;
-        try { Status.Text = await WindowsDriver.RunAsAdministratorAsync(WindowsSession.ReturnArgument) ? "画面已还给这台电脑。" : "没有把画面还给这台电脑，远程桌面还在用它。"; }
+        try
+        {
+            bool done = await WindowsDriver.RunAsAdministratorAsync(WindowsSession.ReturnArgument);
+            Status.Text = done ? "画面已还给这台电脑。" : "没有把画面还给这台电脑，远程桌面还在用它。";
+            // Nobody sees the guide here any more; the iPad is given to this computer from another one.
+            if (done) guide?.Close();
+        }
         finally { returning = false; }
         LookAtPermissions();
     }
