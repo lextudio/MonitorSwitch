@@ -320,7 +320,7 @@ public partial class MainWindow
     {
         var active = node.Connections.FirstOrDefault(connection => connection.Active);
         string detail = node.Display is { } display
-            ? Maker(display.Manufacturer) + (ControllersOf(display).FirstOrDefault() is { } controller ? Texts.Get("Map.SwitchedBy", controller.Name) : Texts.Get("Map.SwitchedByNone"))
+            ? Maker(display.Manufacturer) + (display.IsReleased ? Texts.Get("Map.Released") : ControllersOf(display).FirstOrDefault() is { } controller ? Texts.Get("Map.SwitchedBy", controller.Name) : Texts.Get("Map.SwitchedByNone"))
             : Texts.Get("Map.Tablet") + (PanelOf(node.Tablet!) is { } size ? $" · {size.Width} × {size.Height}" : "");
         double whole = Math.Round(150 * scale);
         var panel = new StackPanel { Background = Brushes.Transparent, Height = TitleHeight + whole };
@@ -355,6 +355,12 @@ public partial class MainWindow
             var add = new MenuItem { Header = Texts.Get("Map.AddInput") };
             add.Click += (_, _) => { var entries = settings.ForDisplay(shown); var entry = new InputEntry(); if (EditEntry(entry, true, entries)) { entries.Add(entry); Save(); Render(); } };
             panel.ContextMenu = new ContextMenu { Items = { add } };
+            if (CanRelease(shown))
+            {
+                var release = new MenuItem { Header = Texts.Get("Release.Option"), IsCheckable = true, IsChecked = settings.ReleaseWhenAway.Contains(shown.Selector), ToolTip = Texts.Get("Release.OptionTip") };
+                release.Click += (_, _) => SetRelease(shown, release.IsChecked);
+                panel.ContextMenu.Items.Add(release);
+            }
             panel.ToolTip = Texts.Get("Map.AddInputTip");
         }
         else if (SessionOf(node.Tablet!) != null || PeerShowing(node.Tablet!.Id) != null)

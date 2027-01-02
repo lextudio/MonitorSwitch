@@ -29,6 +29,16 @@ Of the paired computers that can reach a display, one is in charge of it; the li
 
 If no computer that is on can reach the display, only the monitor's own buttons help.
 
+### Off the desktop while another computer uses it
+
+A monitor that shows another computer is still part of the desktop of a Mac, where windows and the pointer get lost on it. Right click the display and choose `Take it off this desktop while it shows another computer`. It is off until you choose that, for each display and on each Mac.
+
+- Once every paired computer that can see the display says that it shows another one, usually within half a minute, it leaves the desktop, and macOS moves its windows to the other screens. When it is switched back, the Mac first sends its picture again, then the input changes.
+- The Mac cannot see or switch the display meanwhile. So this happens only while another paired computer that can switch the display is on, and ends when there is none.
+- It never takes away the last screen of a Mac; one for an iPad does not count.
+- Some monitors look for another input when the signal goes, so after the monitor's own buttons chose this Mac it may take a moment or jump away. Switch with the window instead.
+- The display comes back when MonitorSwitch ends or crashes. If it ever stays away, start MonitorSwitch again, reconnect the cable, or restart the Mac.
+
 ## An iPad as a screen
 
 A Mac finds the iPads in the local network that run the [OpenDisplay](https://github.com/peetzweg/opendisplay) app, and draws them next to the displays. MonitorSwitch talks to that app itself, with its public protocol; OpenDisplay on the Mac is not needed, and should be closed as both want the iPad.
@@ -48,7 +58,7 @@ The virtual screen uses a part of macOS that Apple does not document, so a later
 While `局域网发现` is on, the computer announces itself every 10 seconds by UDP multicast (239.255.77.83, port 47823, this network only). Everybody in the network can read what it says:
 
 - the name, system and kind of the computer, and its MonitorSwitch version
-- for each display: name, maker, week and year of manufacture, a hash of the serial number, its inputs, the one it shows and the one this computer uses
+- for each display: name, maker, week and year of manufacture, a hash of the serial number, its inputs, the one it shows, the one this computer uses, and whether the computer has taken it off its desktop
 - when this computer reports its own input, whether it is sure and whether the input came from EDID, cable information, the current reading or a saved value
 - the permissions of macOS it still needs
 - for each iPad it finds: its id, name and size, and whether it shows this computer
@@ -87,7 +97,7 @@ On a Mac, `pwsh package.ps1 -MacSigner "<certificate>" -NotaryProfile <profile>`
 
 A debug build has its own settings and port, so that the computers in use never take it for an update. `tests/FakeTablet` plays an iPad for it, see the variables in `macOS/Tablets/TestTablet.cs`.
 
-`macOS/SignalRecovery` is an experimental recovery-helper prototype. It is not used by the app and has not been tested with a real display interruption. It uses a private macOS API, and display restoration is not guaranteed.
+`macOS/SignalRecovery` takes a display off the desktop of a Mac and puts it back. It is a process of its own, so that the display also comes back when the app crashes. It uses `CGSConfigureDisplayEnabled`, which Apple does not document: a later macOS can lack it, and the app then only switches the display.
 
 The texts are in `macOS/Languages`: English in `Texts.resx`, and one more file for each other language. After a change run `pwsh macOS/Languages/check-texts.ps1`, which finds missing and unused ones. The Mac starter has its few in `macOS/Starter/Languages`, the Windows setup in its code.
 

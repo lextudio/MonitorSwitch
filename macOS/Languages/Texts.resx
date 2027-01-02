@@ -208,13 +208,6 @@ If you use Remote Desktop on it again, the picture on the iPad stops, and this s
   <data name="Tablet.InUse" xml:space="preserve"><value>{0} is an extra screen of this computer. Arrange it in {1}.</value></data>
   <data name="Tablet.CanBe" xml:space="preserve"><value>{0} can be an extra screen of this computer.</value></data>
   <data name="Update.Done" xml:space="preserve"><value>Updated to {0}.</value></data>
-  <data name="Recovery.Question" xml:space="preserve"><value>This Mac stops sending video to this display and tries to start again after about 8 seconds. The display chooses an input by itself, which may not be the one you want. The built-in screen of the MacBook has to stay on.
-
-If it does not come back, you may have to reconnect the display or restart. Continue?</value></data>
-  <data name="Recovery.Title" xml:space="preserve"><value>Automatic switching (experimental)</value></data>
-  <data name="Recovery.NoHelper" xml:space="preserve"><value>The program that brings the signal back is missing. Build MonitorSwitch again.</value></data>
-  <data name="Recovery.NoRuntime" xml:space="preserve"><value>The .NET runtime is missing, so the program that brings the signal back cannot start.</value></data>
-  <data name="Recovery.NotStarted" xml:space="preserve"><value>The program that brings the signal back could not start: {0}</value></data>
   <data name="Settings.NotSaved" xml:space="preserve"><value>Could not save the settings: {0}</value></data>
   <data name="Input.Code" xml:space="preserve"><value>Input {0}</value></data>
   <data name="Display.Unnamed" xml:space="preserve"><value>Display</value></data>
@@ -266,12 +259,17 @@ If it does not come back, you may have to reconnect the display or restart. Cont
   <data name="Permission.Install" xml:space="preserve"><value>install it</value></data>
   <data name="Permission.Set" xml:space="preserve"><value>set it</value></data>
   <data name="Permission.Request" xml:space="preserve"><value>request it</value></data>
-  <data name="Recovery.UnknownDisplay" xml:space="preserve"><value>The display to bring back is not known.</value></data>
-  <data name="Recovery.NoList" xml:space="preserve"><value>Could not read which displays are active.</value></data>
-  <data name="Recovery.NotSafe" xml:space="preserve"><value>The external display and an active built-in screen could not be told for sure. The signal was not stopped.</value></data>
-  <data name="Recovery.NotSupported" xml:space="preserve"><value>This version of macOS does not support the experimental control of displays. The signal was not stopped.</value></data>
-  <data name="Recovery.Releasing" xml:space="preserve"><value>Stopping the signal for a moment. It should be back after 8 seconds.</value></data>
-  <data name="Recovery.NotReleased" xml:space="preserve"><value>Could not stop the signal (error {0}).</value></data>
-  <data name="Recovery.Back" xml:space="preserve"><value>macOS sends the signal again. The display may still show another input.</value></data>
-  <data name="Recovery.NotBack" xml:space="preserve"><value>Could not make sure that the signal is back (error {0}). Reconnect the display or restart the Mac.</value></data>
+  <data name="Map.Released" xml:space="preserve"><value> · off this desktop</value></data>
+  <data name="Release.Option" xml:space="preserve"><value>Take it off this desktop while it shows another computer</value></data>
+  <data name="Release.OptionTip" xml:space="preserve"><value>Windows and the pointer cannot get lost on it then. It comes back by itself.</value></data>
+  <data name="Release.Waits" xml:space="preserve"><value>{0} leaves this desktop once another paired computer can tell what it shows.</value></data>
+  <data name="Release.Done" xml:space="preserve"><value>{0} is off this desktop while it shows another computer.</value></data>
+  <data name="Release.Back" xml:space="preserve"><value>{0} is on this desktop again.</value></data>
+  <data name="Release.Failed" xml:space="preserve"><value>{0} could not be taken off this desktop: {1}</value></data>
+  <data name="Release.NotBack" xml:space="preserve"><value>{0} did not come back to this desktop. Reconnect its cable, or restart the Mac.</value></data>
+  <data name="Release.NoHelper" xml:space="preserve"><value>a part of MonitorSwitch is missing. Install it again.</value></data>
+  <data name="Release.UnknownDisplay" xml:space="preserve"><value>macOS does not list it.</value></data>
+  <data name="Release.OnlyScreen" xml:space="preserve"><value>it is the only screen of this Mac.</value></data>
+  <data name="Release.NotSupported" xml:space="preserve"><value>this version of macOS does not support it.</value></data>
+  <data name="Release.Refused" xml:space="preserve"><value>macOS refused it (error {0}).</value></data>
 </root>

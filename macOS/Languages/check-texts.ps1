@@ -33,7 +33,7 @@ foreach ($file in $code) {
     }
 }
 foreach ($name in $english.Keys) { if (-not $used.ContainsKey($name)) { $problems.Add("nothing uses $name") } }
-foreach ($match in [regex]::Matches([IO.File]::ReadAllText("$PSScriptRoot/../SignalRecovery/Program.cs"), 'Recovery\.\w+')) {
+foreach ($match in [regex]::Matches([IO.File]::ReadAllText("$PSScriptRoot/../SignalRecovery/Program.cs"), 'Release\.[A-Z]\w+')) {
     if (-not $english.ContainsKey($match.Value)) { $problems.Add("SignalRecovery uses $($match.Value), which Texts.resx lacks") }
 }
 

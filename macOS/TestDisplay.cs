@@ -11,16 +11,26 @@ namespace MonitorSwitch.Mac;
 internal static class TestDisplay
 {
 #if DEBUG
-    private sealed record State(int Current, List<int> Inputs, List<int> NoSignal, List<string> Deaf, List<string>? Unplugged = null);
+    private sealed record State(int Current, List<int> Inputs, List<int> NoSignal, List<string> Deaf, List<string>? Unplugged = null, List<string>? Released = null);
 
     public static string? File => Environment.GetEnvironmentVariable("MONITORSWITCH_TEST");
     public static string? Name => Environment.GetEnvironmentVariable("MONITORSWITCH_TEST_NAME");
     private static int? Own => int.TryParse(Environment.GetEnvironmentVariable("MONITORSWITCH_TEST_OWN"), out int own) ? own : null;
-    private static bool Unplugged => Load().Unplugged?.Contains(Name ?? "") == true;
+    private static bool Unplugged => Load() is var state && (state.Unplugged?.Contains(Name ?? "") == true || state.Released?.Contains(Name ?? "") == true);
     private static State Load() => JsonSerializer.Deserialize<State>(System.IO.File.ReadAllText(File!))!;
 
     public static List<DisplayInfo> List() => Own == null || Unplugged ? [] :
         [new DisplayInfo { Name = "Test display", Selector = "test", Manufacturer = "VSC", PeerKey = "5A63-0000", Serial = "1", Inputs = Load().Inputs, Read = Read(), CanControl = Read() != null, OwnInput = Own, OwnInputSure = true }];
+
+    /// <summary>A computer that has released the display sends no signal to its input.</summary>
+    public static void Release(bool off)
+    {
+        var state = Load();
+        state = state with { Released = [.. (state.Released ?? []).Where(name => name != Name)], NoSignal = [.. state.NoSignal.Where(input => input != Own)] };
+        if (off) { state.Released!.Add(Name!); state.NoSignal.Add(Own!.Value); }
+        System.IO.File.WriteAllText(File!, JsonSerializer.Serialize(state));
+        System.IO.File.AppendAllText(File + ".log", $"{DateTime.Now:HH:mm:ss} {Name} {(off ? "releases" : "returns")}\n");
+    }
 
     public static int? Read() => Own == null || Unplugged || Load().Deaf.Contains(Name ?? "") ? null : Load().Current;
 
@@ -36,6 +46,7 @@ internal static class TestDisplay
     public static string? Name => null;
     public static List<DisplayInfo> List() => [];
     public static int? Read() => null;
+    public static void Release(bool off) { }
     public static void Set(int input) { }
 #endif
 }

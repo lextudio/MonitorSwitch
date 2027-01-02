@@ -208,13 +208,6 @@
   <data name="Tablet.InUse" xml:space="preserve"><value>{0} 是這台電腦的延伸螢幕，位置在「{1}」裡調整。</value></data>
   <data name="Tablet.CanBe" xml:space="preserve"><value>{0} 可以當作這台電腦的延伸螢幕。</value></data>
   <data name="Update.Done" xml:space="preserve"><value>已更新到 {0}。</value></data>
-  <data name="Recovery.Question" xml:space="preserve"><value>將暫時停止這台 Mac 向這台顯示器輸出視訊，並在約 8 秒後嘗試恢復。顯示器會自動選擇輸入端，無法保證選到目標裝置。必須保持 MacBook 內建螢幕開啟。
-
-如果恢復失敗，可能需要重新連接顯示器或重新開機。要繼續嗎？</value></data>
-  <data name="Recovery.Title" xml:space="preserve"><value>實驗性自動切換</value></data>
-  <data name="Recovery.NoHelper" xml:space="preserve"><value>找不到訊號恢復程式，請重新建置應用程式。</value></data>
-  <data name="Recovery.NoRuntime" xml:space="preserve"><value>找不到 .NET 執行階段，無法啟動恢復程式。</value></data>
-  <data name="Recovery.NotStarted" xml:space="preserve"><value>恢復程式無法啟動：{0}</value></data>
   <data name="Settings.NotSaved" xml:space="preserve"><value>無法儲存設定：{0}</value></data>
   <data name="Input.Code" xml:space="preserve"><value>輸入 {0}</value></data>
   <data name="Display.Unnamed" xml:space="preserve"><value>顯示器</value></data>
@@ -266,12 +259,17 @@
   <data name="Permission.Install" xml:space="preserve"><value>安裝</value></data>
   <data name="Permission.Set" xml:space="preserve"><value>設定</value></data>
   <data name="Permission.Request" xml:space="preserve"><value>要求</value></data>
-  <data name="Recovery.UnknownDisplay" xml:space="preserve"><value>無法識別要恢復的顯示器。</value></data>
-  <data name="Recovery.NoList" xml:space="preserve"><value>無法讀取使用中的顯示器。</value></data>
-  <data name="Recovery.NotSafe" xml:space="preserve"><value>無法安全確認外接顯示器和使用中的內建螢幕；沒有中斷訊號。</value></data>
-  <data name="Recovery.NotSupported" xml:space="preserve"><value>此 macOS 版本不支援實驗性的顯示器控制；沒有中斷訊號。</value></data>
-  <data name="Recovery.Releasing" xml:space="preserve"><value>正在暫時釋放顯示訊號；將嘗試在 8 秒後恢復。</value></data>
-  <data name="Recovery.NotReleased" xml:space="preserve"><value>無法釋放顯示訊號（錯誤 {0}）。</value></data>
-  <data name="Recovery.Back" xml:space="preserve"><value>macOS 已重新啟用顯示輸出；顯示器可能仍顯示其他輸入端。</value></data>
-  <data name="Recovery.NotBack" xml:space="preserve"><value>無法確認顯示輸出已恢復（錯誤 {0}）。請重新連接顯示器或重新啟動 Mac。</value></data>
+  <data name="Map.Released" xml:space="preserve"><value> · 已從這台的桌面移除</value></data>
+  <data name="Release.Option" xml:space="preserve"><value>顯示別的電腦時，從這台的桌面移除</value></data>
+  <data name="Release.OptionTip" xml:space="preserve"><value>視窗和滑鼠就不會跑到看不見的螢幕上。切回來時會自動恢復。</value></data>
+  <data name="Release.Waits" xml:space="preserve"><value>等另一台已配對的電腦能回報 {0} 顯示誰，它才會從這台的桌面移除。</value></data>
+  <data name="Release.Done" xml:space="preserve"><value>{0} 正在顯示別的電腦，已從這台的桌面移除。</value></data>
+  <data name="Release.Back" xml:space="preserve"><value>{0} 已回到這台的桌面。</value></data>
+  <data name="Release.Failed" xml:space="preserve"><value>無法把 {0} 從這台的桌面移除：{1}</value></data>
+  <data name="Release.NotBack" xml:space="preserve"><value>{0} 無法回到這台的桌面。請重新插一次線，或重新啟動 Mac。</value></data>
+  <data name="Release.NoHelper" xml:space="preserve"><value>MonitorSwitch 缺少一個檔案，請重新安裝。</value></data>
+  <data name="Release.UnknownDisplay" xml:space="preserve"><value>macOS 沒有列出它。</value></data>
+  <data name="Release.OnlyScreen" xml:space="preserve"><value>它是這台 Mac 唯一的螢幕。</value></data>
+  <data name="Release.NotSupported" xml:space="preserve"><value>這個 macOS 版本不支援。</value></data>
+  <data name="Release.Refused" xml:space="preserve"><value>macOS 拒絕了（錯誤 {0}）。</value></data>
 </root>

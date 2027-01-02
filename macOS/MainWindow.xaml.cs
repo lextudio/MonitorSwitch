@@ -25,7 +25,8 @@ public partial class MainWindow : Window
         Tell(Texts.Say("Window.Looking"));
         ShowLanguage();
         SourceInitialized += (_, _) => WindowsTray.Attach(this);
-        Loaded += async (_, _) => { KeepChrome(); await RefreshAsync(); StartPeers(); WatchDisplays(); StartTablets(); Started(); };
+        Loaded += async (_, _) => { KeepChrome(); // Not longer: an update that does not start soon is taken back.
+            await Task.WhenAny(PutBackAsync(), Task.Delay(4000)); await RefreshAsync(); StartPeers(); WatchDisplays(); WatchReleases(); StartTablets(); Started(); };
         Closed += (_, _) => StopPeers();
     }
 
@@ -67,7 +68,7 @@ public partial class MainWindow : Window
         try
         {
             var found = await DisplayService.ListAsync();
-            displays.RemoveAll(display => !display.IsRemote || found.Any(other => IsSame(other, display.PeerKey, display.SerialHash)));
+            displays.RemoveAll(display => !display.IsRemote && !display.IsReleased || found.Any(other => IsSame(other, display.PeerKey, display.SerialHash)));
             displays.InsertRange(0, found);
             LearnOwnInputs(displays);
             foreach (var display in found) TakeOver(display, display.Read);
@@ -86,31 +87,6 @@ public partial class MainWindow : Window
         if (dragging) return; // it is drawn when the user lets go
         RenderPeers();
         PageHost.Content = CreateSpace();
-    }
-
-    private async Task ReleaseSignalAsync(DisplayInfo display)
-    {
-        if (busy) return;
-        if (MessageBox.Show(Texts.Get("Recovery.Question"), Texts.Get("Recovery.Title"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
-        string helper = Path.Combine(AppContext.BaseDirectory, "recovery-helper", "SignalRecovery.dll");
-        if (!File.Exists(helper)) { Tell(Texts.Say("Recovery.NoHelper")); return; }
-        string dotnet = Path.Combine(Environment.GetEnvironmentVariable("DOTNET_ROOT") ?? "/usr/local/share/dotnet", "dotnet");
-        if (!File.Exists(dotnet)) { Tell(Texts.Say("Recovery.NoRuntime")); return; }
-        busy = true;
-        try
-        {
-            using var process = new Process { StartInfo = new ProcessStartInfo(dotnet) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true } };
-            process.StartInfo.ArgumentList.Add(helper); process.StartInfo.ArgumentList.Add(display.Selector);
-            process.Start();
-            Task<string> stderr = process.StandardError.ReadToEndAsync();
-            // The name of a text, and what belongs in it.
-            while (await process.StandardOutput.ReadLineAsync() is string line && line.Split((char)9) is { } parts) Tell(Texts.Say(parts[0], [.. parts[1..]]));
-            await process.WaitForExitAsync();
-            string error = await stderr;
-            if (process.ExitCode != 0 && !string.IsNullOrWhiteSpace(error)) Tell(error.Trim());
-        }
-        catch (Exception ex) { Tell(Texts.Say("Recovery.NotStarted", Said.Of(ex))); }
-        finally { busy = false; }
     }
 
     private void Save() { try { settings.Save(); } catch (Exception ex) { MessageBox.Show(Texts.Get("Settings.NotSaved", ex.Message)); } }
@@ -170,6 +146,8 @@ internal sealed class DisplayInfo
     /// <summary>Known from another computer only: the hash of its serial number; null for a display of this computer.</summary>
     public string? RemoteSerial { get; set; }
     public bool IsRemote => RemoteSerial != null;
+    /// <summary>This Mac has taken it off its desktop, and can neither see nor switch it until it is back.</summary>
+    public bool IsReleased { get; set; }
     /// <summary>The others only have to compare serial numbers, not to read them.</summary>
     public string SerialHash => RemoteSerial ?? (Serial.Length == 0 ? "" : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Serial)), 0, 8));
     /// <summary>The inputs the monitor says it has; null when nobody asked it.</summary>
@@ -278,6 +256,10 @@ internal sealed class Settings
     public Dictionary<string, int> OwnInputs { get; set; } = new();
     /// <summary>The displays this computer has reached while they showed another one.</summary>
     public HashSet<string> ControlsAway { get; set; } = new();
+    /// <summary>The displays this Mac takes off its desktop while they show another computer.</summary>
+    public HashSet<string> ReleaseWhenAway { get; set; } = new();
+    /// <summary>Those that are off now, with their numbers, to put them back when that did not happen.</summary>
+    public Dictionary<string, uint> Released { get; set; } = new();
     /// <summary>The tablet this computer uses as a screen, to go on with it after a restart.</summary>
     public string? TabletInUse { get; set; }
     /// <summary>macOS has shown its question about recording the screen, and will not show it again.</summary>

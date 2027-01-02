@@ -5,8 +5,8 @@ using System.Text.Json;
 
 namespace MonitorSwitch.Mac;
 
-/// <summary>Where a computer is connected to a display. <see cref="Key"/> and <see cref="Serial"/> name the display the same way on every system.</summary>
-internal sealed record PeerDisplay(string Key, string Serial, int Input, bool Sure, string Evidence = "unknown");
+/// <summary>Where a computer is connected to a display. <see cref="Released"/>: it sends no picture there, and has to be asked to do it again. <see cref="Key"/> and <see cref="Serial"/> name the display the same way on every system.</summary>
+internal sealed record PeerDisplay(string Key, string Serial, int Input, bool Sure, string Evidence = "unknown", bool Released = false);
 
 /// <summary>A display a computer can switch, and what it shows. <see cref="Away"/>: also while it shows another computer.</summary>
 internal sealed record PeerControl(string Key, string Serial, string Name, string Maker, int Current, List<int>? Inputs, bool Away);

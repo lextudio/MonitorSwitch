@@ -73,7 +73,7 @@ public partial class MainWindow
     private PeerMessage DescribeThisComputer() => new("MonitorSwitch", 1, settings.PeerId, MachineName, DisplayService.ThisSystem, DisplayService.ThisForm,
         PeerUpdate.ThisVersion.ToString(), identity!.PublicKey, update!.ListenPort, false,
         displays.Where(display => display.PeerKey.Length > 0 && display.OwnInput.HasValue)
-            .Select(display => new PeerDisplay(display.PeerKey, display.SerialHash, display.OwnInput!.Value, display.OwnInputSure, display.InputEvidence)).ToList(),
+            .Select(display => new PeerDisplay(display.PeerKey, display.SerialHash, display.OwnInput!.Value, display.OwnInputSure, display.InputEvidence, display.IsReleased)).ToList(),
         displays.Where(display => display.PeerKey.Length > 0).Select(OwnControl).OfType<PeerControl>().ToList(),
         tablets.Select(tablet => new PeerTablet(tablet.Id, tablet.Name, SessionOf(tablet)?.State == TabletState.Showing, SessionOf(tablet)?.Panel?.Width ?? 0, SessionOf(tablet)?.Panel?.Height ?? 0)).ToList(), missing);
 

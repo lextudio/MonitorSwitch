@@ -7,7 +7,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- The computers in a network tell each other this: raise it with every release. -->
-    <Version>1.6.0</Version>
+    <Version>1.7.0</Version>
     <!-- The languages of the window, see Languages/Texts.cs. OpenAvalon brings its own texts in many more. -->
     <NeutralLanguage>en</NeutralLanguage>
     <SatelliteResourceLanguages>en;zh-Hans;zh-Hant</SatelliteResourceLanguages>

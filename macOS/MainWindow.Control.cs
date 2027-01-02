@@ -29,7 +29,7 @@ public partial class MainWindow
 
     private IEnumerable<Peer> PairedOnline() => peers?.Peers.Where(peer => peer.Online && IsPaired(peer)) ?? [];
 
-    private PeerControl? OwnControl(DisplayInfo display) => display.CanControl && display.Read is int read
+    private PeerControl? OwnControl(DisplayInfo display) => !display.IsReleased && display.CanControl && display.Read is int read
         ? new PeerControl(display.PeerKey, display.SerialHash, display.Name, display.Manufacturer, read, display.Inputs, settings.ControlsAway.Contains(display.Selector)) : null;
 
     /// <summary>Takes over what the computers in charge say, with the displays that only they can reach.</summary>
@@ -62,7 +62,10 @@ public partial class MainWindow
         busy = true;
         try
         {
+            if (display.IsReleased && entry.Code == display.OwnInput) await ReturnAsync(display);
             var controllers = ControllersOf(display);
+            // A computer that has taken the display off its desktop sends no picture. It has to do so again first, so it is asked itself.
+            if (ReleasedAt(display, entry.Code) is { } away) controllers = [away, .. controllers.Where(controller => controller.Id != away.Id)];
             if (controllers.Count == 0) { Tell(Texts.Say("Switch.NoController")); return; }
             foreach (var controller in controllers)
             {
@@ -101,7 +104,13 @@ public partial class MainWindow
     private async Task<SwitchResult> SwitchForPeerAsync(string from, string key, string serial, int input)
     {
         for (int i = 0; i < 40 && busy; i++) await Task.Delay(250);
-        var display = displays.FirstOrDefault(display => display.CanControl && IsSame(display, key, serial));
+        if (!busy && displays.FirstOrDefault(display => display.IsReleased && display.OwnInput == input && IsSame(display, key, serial)) is { } released)
+        {
+            busy = true;
+            try { await ReturnAsync(released); }
+            finally { busy = false; }
+        }
+        var display = displays.FirstOrDefault(display => display.CanControl && !display.IsReleased && IsSame(display, key, serial));
         if (busy || installing || display == null) return new SwitchResult(false, Texts.Say("Switch.CannotNow", MachineName));
         busy = true;
         try
@@ -146,7 +155,7 @@ public partial class MainWindow
         if (found.Count == 0) return;
         // The same display can have been known from another computer, or at another port of this one.
         displays.RemoveAll(display => found.Any(other => other.Selector == display.Selector)
-            || listed.All(other => other.Selector != display.Selector) && found.Any(other => IsSame(other, display.PeerKey, display.SerialHash)));
+            || !display.IsReleased && listed.All(other => other.Selector != display.Selector) && found.Any(other => IsSame(other, display.PeerKey, display.SerialHash)));
         displays.InsertRange(0, found);
         LearnOwnInputs(found);
         foreach (var display in found) TakeOver(display, display.Read);
@@ -172,10 +181,10 @@ public partial class MainWindow
                 await FindNewDisplaysAsync();
                 if (busy || installing) return;
                 bool changed = false;
-                foreach (var display in displays.Where(display => !display.IsRemote).ToList())
+                foreach (var display in displays.Where(display => !display.IsRemote && !display.IsReleased).ToList())
                 {
                     int? read = await DisplayService.ReadInputAsync(display);
-                    if (busy || !displays.Contains(display)) return; // a switch has begun meanwhile and looks for itself
+                    if (busy || display.IsReleased || !displays.Contains(display)) return; // a switch has begun meanwhile and looks for itself
                     var before = (display.Read, display.CanControl);
                     TakeOver(display, read);
                     changed |= before != (display.Read, display.CanControl);
