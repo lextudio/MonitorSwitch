@@ -108,6 +108,7 @@ internal sealed class WindowsPicture : ITabletPicture
         private readonly ID3D11VideoProcessorInputView input;
         private readonly (ID3D11Texture2D Texture, ID3D11VideoProcessorOutputView View)[] outputs;
         private readonly WindowsEncoder encoder;
+        private readonly Bridge? bridge;
         private int next;
         private bool has;
 
@@ -151,9 +152,36 @@ internal sealed class WindowsPicture : ITabletPicture
                     var texture = Keep(device.CreateTexture2D(new Texture2DDescription(Format.NV12, (uint)panel.Width, (uint)panel.Height, 1, 1, BindFlags.RenderTarget)));
                     return (texture, Keep(makes.CreateVideoProcessorOutputView(texture, kinds, new VideoProcessorOutputViewDescription { ViewDimension = VideoProcessorOutputViewDimension.Texture2D })));
                 }).ToArray();
-                encoder = Keep(new WindowsEncoder(device, panel.Width, panel.Height, encoded));
+                (encoder, bridge) = ChooseEncoder(device, adapter, panel, encoded);
             }
             catch { Dispose(); throw; }
+        }
+
+        // The card that draws the screen is the best one. But its encoder may not run, as the one of a card without a display, and
+        // that of another card takes only pictures of its own.
+        private (WindowsEncoder, Bridge?) ChooseEncoder(ID3D11Device device, IDXGIAdapter1 adapter, TabletPanel panel, Action<byte[]?> encoded)
+        {
+            InvalidOperationException problem;
+            try { return (Keep(new WindowsEncoder(device, panel.Width, panel.Height, encoded)), null); }
+            catch (InvalidOperationException exception) { problem = exception; }
+            var factory = Keep(DXGI.CreateDXGIFactory1<IDXGIFactory1>());
+            for (uint i = 0; factory.EnumAdapters1(i, out IDXGIAdapter1? other).Success; i++)
+            {
+                Keep(other!);
+                var about = other!.Description1;
+                if (about.Luid.Equals(adapter.Description1.Luid) || (about.Flags & AdapterFlags.Software) != 0) continue;
+                if (D3D11.D3D11CreateDevice(other, DriverType.Unknown, DeviceCreationFlags.BgraSupport | DeviceCreationFlags.VideoSupport, null!, out ID3D11Device? made).Failure) continue;
+                var second = Keep(made!);
+                using (var threads = second.QueryInterface<ID3D11Multithread>()) threads.SetMultithreadProtected(true);
+                try
+                {
+                    var found = Keep(new WindowsEncoder(second, panel.Width, panel.Height, encoded));
+                    Trace.WriteLine($"MonitorSwitch tablet: the pictures go over to {about.Description.TrimEnd((char)0)}");
+                    return (found, Keep(new Bridge(device, second, panel)));
+                }
+                catch (InvalidOperationException) { } // the first card says more about the problem
+            }
+            throw problem;
         }
 
         private T Keep<T>(T thing) where T : IDisposable { all.Add(thing); return thing; }
@@ -210,13 +238,52 @@ internal sealed class WindowsPicture : ITabletPicture
             next = (next + 1) % outputs.Length;
             video.VideoProcessorBlt(processor, view, 0, 1, [new VideoProcessorStream { Enable = true, InputSurface = input }]).CheckError();
             IsFresh = false;
-            encoder.Encode(texture, complete);
+            encoder.Encode(bridge?.Carry(texture) ?? texture, complete);
         }
 
         public void Dispose()
         {
             for (int i = all.Count - 1; i >= 0; i--) all[i].Dispose();
             all.Clear();
+        }
+    }
+
+    /// <summary>Carries pictures from one graphics card to another, through the memory of the computer.</summary>
+    private sealed class Bridge : IDisposable
+    {
+        private readonly ID3D11DeviceContext from, to;
+        private readonly ID3D11Texture2D stop;
+        private readonly ID3D11Texture2D[] there;
+        private int next;
+
+        public Bridge(ID3D11Device first, ID3D11Device second, TabletPanel panel)
+        {
+            uint width = (uint)panel.Width, height = (uint)panel.Height;
+            stop = first.CreateTexture2D(new Texture2DDescription(Format.NV12, width, height, 1, 1, BindFlags.None, ResourceUsage.Staging, CpuAccessFlags.Read));
+            there = new ID3D11Texture2D[6]; // as many as on the first card
+            try { for (int i = 0; i < there.Length; i++) there[i] = second.CreateTexture2D(new Texture2DDescription(Format.NV12, width, height, 1, 1, BindFlags.RenderTarget)); }
+            catch { foreach (var texture in there) texture?.Dispose(); stop.Dispose(); throw; }
+            (from, to) = (first.ImmediateContext, second.ImmediateContext);
+        }
+
+        /// <returns>The same picture on the second card.</returns>
+        public ID3D11Texture2D Carry(ID3D11Texture2D picture)
+        {
+            var target = there[next];
+            next = (next + 1) % there.Length;
+            from.CopyResource(stop, picture);
+            var memory = from.Map(stop, 0, MapMode.Read, Vortice.Direct3D11.MapFlags.None); // waits until the first card is done
+            try { to.UpdateSubresource(target, 0, null, memory.DataPointer, memory.RowPitch, 0); }
+            finally { from.Unmap(stop, 0); }
+            return target;
+        }
+
+        public void Dispose()
+        {
+            foreach (var texture in there) texture.Dispose();
+            stop.Dispose();
+            from.Dispose();
+            to.Dispose();
         }
     }
 }
