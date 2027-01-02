@@ -70,8 +70,28 @@ internal sealed class LanPeers : IDisposable
         get
         {
             lock (peers)
-                return peers.Values.Select(peer => new Peer(peer.Message.Id, peer.Message.Name, peer.Message.System, peer.Message.Form, Version.Parse(peer.Message.AppVersion), peer.Message.PublicKey, peer.Address, peer.Message.UpdatePort, peer.Message.Displays, peer.Message.Controls!, peer.Message.Tablets!, peer.Message.Missing!, DateTime.UtcNow - peer.Seen < Lifetime))
+                return peers.Values.Select(peer => From(peer.Message, peer.Address, DateTime.UtcNow - peer.Seen < Lifetime))
                     .OrderBy(peer => peer.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+    }
+
+    private static Peer From(PeerMessage message, IPAddress address, bool online) => new(message.Id, message.Name, message.System, message.Form, Version.Parse(message.AppVersion), message.PublicKey, address, message.UpdatePort, message.Displays, message.Controls!, message.Tablets!, message.Missing!, online);
+
+    /// <summary>Waits for the announcement of one of these computers, without saying anything in the network.</summary>
+    public static async Task<Peer> ListenForAsync(string name, IReadOnlyCollection<string> ids, CancellationToken stop)
+    {
+        using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+        socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+        socket.Bind(new IPEndPoint(IPAddress.Any, Port));
+        foreach (var address in LocalAddresses())
+            try { socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.AddMembership, new MulticastOption(Group, address)); }
+            catch (SocketException) { /* a member already */ }
+        var buffer = new byte[8192];
+        while (true)
+        {
+            var received = await socket.ReceiveFromAsync(buffer, SocketFlags.None, new IPEndPoint(IPAddress.Any, 0), stop);
+            if (Read(buffer.AsSpan(0, received.ReceivedBytes)) is { } message && ids.Contains(message.Id) && message.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+                return From(message, ((IPEndPoint)received.RemoteEndPoint).Address, true);
         }
     }
 

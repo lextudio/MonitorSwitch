@@ -56,6 +56,8 @@ While `局域网发现` is on, the computer announces itself every 10 seconds by
 
 Nothing proves who sent such a message, so it can only fill the picture. To switch a display or an iPad, a paired computer has to sign its request for this computer and this one time. Turn `局域网发现` off to send and receive nothing.
 
+To find out why something does not work, a paired computer can read a report of another one: `诊断信息…` in the menu of the computer, or `MonitorSwitch --report NAME` on the command line (on a Mac `dotnet MonitorSwitch.Mac.dll --report NAME`). It has the version of the system, the screens and iPads the computer sees, what is missing, the names of its paired computers and the last messages with their times. It is a fixed text, without keys, serial numbers or user names; nobody can ask for files or run anything this way. It goes through the network signed but **not encrypted**.
+
 On Apple Silicon, the app can read a display's EDID through an undocumented macOS AV service. HDMI physical addresses are hints: some displays report the same address for multiple ports, so HDMI 1 remains a guess. A macOS update can change the service.
 
 ### Pairing, and updates from computer to computer

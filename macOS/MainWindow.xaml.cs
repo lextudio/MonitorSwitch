@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         PlatformText.Text = $"MonitorSwitch {PeerUpdate.ThisVersion}  ·  {MachineName}";
+        System.ComponentModel.DependencyPropertyDescriptor.FromProperty(System.Windows.Controls.TextBlock.TextProperty, typeof(System.Windows.Controls.TextBlock)).AddValueChanged(Status, (_, _) => Diagnostics.Note(Status.Text));
         SourceInitialized += (_, _) => WindowsTray.Attach(this);
         Loaded += async (_, _) => { KeepChrome(); await RefreshAsync(); StartPeers(); WatchDisplays(); StartTablets(); Started(); };
         Closed += (_, _) => StopPeers();

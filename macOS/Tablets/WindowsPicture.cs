@@ -31,6 +31,7 @@ internal sealed class WindowsPicture : ITabletPicture
     public static async Task<ITabletPicture> StartAsync(TabletPanel panel, TabletLink link, int[]? place, Action<int[]> left, Action<string> failed)
     {
         string screen = await Task.Run(() => WindowsScreen.Attach(panel, place));
+        Trace.WriteLine($"MonitorSwitch tablet: {screen} is on the desktop for {panel.Width}x{panel.Height}");
         var picture = new WindowsPicture(panel, link, screen, left, failed);
         picture.thread.Start();
         try { await picture.begun.Task; }
@@ -51,7 +52,7 @@ internal sealed class WindowsPicture : ITabletPicture
                 using var copier = new Copier(panel, screen, Packed);
                 Interlocked.Exchange(ref underway, 0);
                 whole = true;
-                begun.TrySetResult();
+                if (begun.TrySetResult()) Trace.WriteLine("MonitorSwitch tablet: the capture and the encoder run");
                 while (!stopped)
                 {
                     // A slow network drops pictures before they are packed: each packed one needs those before it.

@@ -396,6 +396,12 @@ public partial class MainWindow
             connect.Click += (_, _) => ShowGuide(computer.Key, device.Name);
             card.ContextMenu = new ContextMenu { Items = { connect } };
         }
+        if (canGuide)
+        {
+            var report = new MenuItem { Header = "诊断信息…" };
+            report.Click += (_, _) => ShowReport(device.Mine ? null : PairedOnline().FirstOrDefault(peer => peer.Id == computer.Key), device.Name);
+            (card.ContextMenu ??= new ContextMenu()).Items.Add(report);
+        }
         return card;
     }
 

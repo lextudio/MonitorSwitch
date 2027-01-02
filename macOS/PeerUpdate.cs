@@ -80,14 +80,14 @@ internal sealed class PeerUpdate : IDisposable
     private readonly Action<string, Version> received;
     private readonly Func<string, string, string, int, Task<SwitchResult>> switchInput;
     private readonly Func<string, string, string, string, Task<SwitchResult>> tablet;
-    private readonly TcpListener listener;
+    private readonly TcpListener? listener;
     private readonly CancellationTokenSource stop = new();
     private readonly SemaphoreSlim receiving = new(1, 1), sending = new(2, 2), pairing = new(1, 1);
 
     /// <summary>What the user types on another computer to pair it with this one. A new one after every pairing.</summary>
     public string PairingCode { get; private set; } = NewCode();
 
-    public int ListenPort => ((IPEndPoint)listener.LocalEndpoint).Port;
+    public int ListenPort => ((IPEndPoint)listener!.LocalEndpoint).Port;
 
     /// <param name="trusted">The keys of the paired computers by their ids.</param>
     /// <param name="paired">A computer, by id and key, has proved that its user knows the code. Called on any thread.</param>
@@ -95,9 +95,11 @@ internal sealed class PeerUpdate : IDisposable
     /// <param name="received">A complete, checked update lies in the given folder. Called on any thread.</param>
     /// <param name="switchInput">A paired computer, by id, asks for an input of the display with this key and serial number. Called on any thread.</param>
     /// <param name="tablet">A paired computer, by id, asks this one to take or give a tablet, by id, and to whom. Called on any thread.</param>
-    public PeerUpdate(string id, Identity identity, Func<Dictionary<string, string>> trusted, Action<string, string> paired, Action<string, Dictionary<string, string>> vouched, Action<string, Version> received, Func<string, string, string, int, Task<SwitchResult>> switchInput, Func<string, string, string, string, Task<SwitchResult>> tablet)
+    /// <param name="listens">False only asks others and answers nobody.</param>
+    public PeerUpdate(string id, Identity identity, Func<Dictionary<string, string>> trusted, Action<string, string> paired, Action<string, Dictionary<string, string>> vouched, Action<string, Version> received, Func<string, string, string, int, Task<SwitchResult>> switchInput, Func<string, string, string, string, Task<SwitchResult>> tablet, bool listens = true)
     {
         (this.id, this.identity, this.trusted, this.paired, this.vouched, this.received, this.switchInput, this.tablet) = (id, identity, trusted, paired, vouched, received, switchInput, tablet);
+        if (!listens) return;
         listener = new TcpListener(IPAddress.Any, LanPeers.Port);
         try { listener.Start(4); }
         catch (SocketException)
@@ -249,7 +251,7 @@ internal sealed class PeerUpdate : IDisposable
         while (!stop.IsCancellationRequested)
         {
             TcpClient client;
-            try { client = await listener.AcceptTcpClientAsync(stop.Token); }
+            try { client = await listener!.AcceptTcpClientAsync(stop.Token); }
             catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException) { return; }
             catch (SocketException) { if (stop.IsCancellationRequested) return; continue; }
             _ = Task.Run(async () =>
@@ -483,6 +485,6 @@ internal sealed class PeerUpdate : IDisposable
     public void Dispose()
     {
         stop.Cancel();
-        listener.Stop();
+        listener?.Stop();
     }
 }

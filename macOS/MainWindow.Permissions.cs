@@ -97,11 +97,13 @@ public partial class MainWindow
 
     private void LookAtPermissions()
     {
+        Diagnostics.LookAtScreens();
         var now = FindMissing();
         if (now.SequenceEqual(missing)) return;
         // Windows makes a new screen a part of the desktop at once, where nobody sees it before a tablet shows it.
         if (missing.Any(Permission.IsForScreen) && !now.Any(Permission.IsForScreen)) LeaveWindowsScreen();
         missing = now;
+        Diagnostics.Note($"missing: {(now.Count == 0 ? "nothing" : string.Join(", ", now))}");
         peers?.Update(now: true);
         Render();
     }

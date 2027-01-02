@@ -54,6 +54,29 @@ internal static unsafe class WindowsScreen
         return all;
     }
 
+    /// <summary>All screens Windows shows to this program, a line for each, for <see cref="Diagnostics"/>.</summary>
+    public static List<string> Describe()
+    {
+        var all = new List<string>();
+        int remote = 0;
+        foreach (var (name, id, attached) in Devices())
+        {
+            if (id.StartsWith("RdpIdd", StringComparison.OrdinalIgnoreCase)) { remote++; continue; }
+            var monitors = new List<string>();
+            var monitor = new Device { Size = sizeof(Device) };
+            for (int i = 0; EnumDisplayDevicesW(name, i, ref monitor, 0) != 0; i++)
+            {
+                monitors.Add($"{new string(monitor.Id).Split((char)92).ElementAtOrDefault(1)} state {monitor.State}");
+                monitor = new Device { Size = sizeof(Device) };
+            }
+            var mode = new Mode { Size = (ushort)sizeof(Mode) };
+            string place = EnumDisplaySettingsExW(name, Current, ref mode, 0) != 0 ? $", {mode.Width}x{mode.Height} at {mode.X},{mode.Y}" : "";
+            all.Add($"{name} | {id} | {(attached ? "on the desktop" : "off")}{place} | {Modes(name).Count} modes | monitors: {(monitors.Count == 0 ? "none" : string.Join(", ", monitors))}");
+        }
+        if (remote > 0) all.Add($"{remote} screens of the remote desktop");
+        return all;
+    }
+
     /// <summary>The name of the screen, such as \\.\DISPLAY5; null without the driver.</summary>
     public static string? Find() => Devices().FirstOrDefault(device => device.Id.Contains(HardwareId, StringComparison.OrdinalIgnoreCase)).Name;
 
@@ -142,15 +165,39 @@ internal static class WindowsSession
     [DllImport("kernel32")] private static extern uint WTSGetActiveConsoleSessionId();
     [DllImport("cfgmgr32", CharSet = CharSet.Unicode)] private static extern int CM_Locate_DevNodeW(out uint node, string id, uint flags);
 
+    [DllImport("cfgmgr32")] private static extern int CM_Get_DevNode_Status(out uint status, out uint problem, uint node, uint flags);
+    [DllImport("user32")] private static extern int GetSystemMetrics(int index);
+    [DllImport("wtsapi32", CharSet = CharSet.Unicode)] private static extern int WTSQuerySessionInformationW(IntPtr server, int session, int kind, out IntPtr answer, out int size);
+    [DllImport("wtsapi32")] private static extern void WTSFreeMemory(IntPtr memory);
+
+    /// <summary>Who shows this session, what it sees, and whether the driver runs, for <see cref="Diagnostics"/>.</summary>
+    public static string Describe()
+    {
+        const int state = 8, isRemote = 0x1000, monitors = 80;
+        string connected = "?";
+        if (WTSQuerySessionInformationW(IntPtr.Zero, Own, state, out var answer, out _) != 0)
+        {
+            int value = Marshal.ReadInt32(answer);
+            connected = value switch { 0 => "active", 1 => "connected", 4 => "disconnected", _ => value.ToString() };
+            WTSFreeMemory(answer);
+        }
+        string driver = "not installed";
+        if (FindDriver() is { } node)
+            driver = CM_Get_DevNode_Status(out uint status, out uint problem, node, 0) == 0 ? $"status 0x{status:X}, problem {problem}" : "no status";
+        var screens = WindowsScreen.Describe();
+        return $"session {Own} {connected}, console session {WTSGetActiveConsoleSessionId()}, remote {GetSystemMetrics(isRemote) != 0}, {GetSystemMetrics(monitors)} monitors on the desktop; virtual display driver: {driver}; screens:"
+            + (screens.Count == 0 ? " none" : string.Concat(screens.Select(screen => "\n    " + screen)));
+    }
+
     private static int Own { get { using var process = Process.GetCurrentProcess(); return process.SessionId; } }
 
     /// <summary>Whether only the remote desktop hides the screen. Also true after it was closed, until somebody signs in at the computer.</summary>
-    public static bool HidesScreen() => OperatingSystem.IsWindows() && Own != WTSGetActiveConsoleSessionId() && HasDriver();
+    public static bool HidesScreen() => OperatingSystem.IsWindows() && Own != WTSGetActiveConsoleSessionId() && FindDriver() != null;
 
     // The list of the screens does not tell it there, but that of the devices does.
-    private static bool HasDriver()
+    private static uint? FindDriver()
     {
-        if (!OperatingSystem.IsWindows()) return false;
+        if (!OperatingSystem.IsWindows()) return null;
         const string root = @"ROOT\DISPLAY";
         try
         {
@@ -159,11 +206,11 @@ internal static class WindowsSession
             {
                 using var device = all!.OpenSubKey(name);
                 if (device?.GetValue("HardwareID") is string[] ids && ids.Any(id => id.EndsWith(@"\" + WindowsScreen.HardwareId, StringComparison.OrdinalIgnoreCase))
-                    && CM_Locate_DevNodeW(out _, $@"{root}\{name}", 0) == 0) return true;
+                    && CM_Locate_DevNodeW(out uint node, $@"{root}\{name}", 0) == 0) return node;
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
-        return false;
+        return null;
     }
 
     /// <summary>The part that runs as administrator: shows what is open at the computer itself, which ends the remote desktop.</summary>

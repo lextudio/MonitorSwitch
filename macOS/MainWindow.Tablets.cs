@@ -13,6 +13,8 @@ internal static class TabletAction
     public const string Leave = "leave";
     /// <summary>Ask the person there for a permission, see <see cref="Permission"/>, which is sent in place of the tablet.</summary>
     public const string Ask = "ask";
+    /// <summary>Say what this computer sees and what has happened, see <see cref="Diagnostics"/>. It changes nothing.</summary>
+    public const string Report = "report";
 }
 
 // The tablets in the network, and the one this computer uses as one more screen. Each computer finds the tablets itself and
@@ -182,6 +184,7 @@ public partial class MainWindow
     // Another computer asks. Only paired ones get here, see PeerUpdate.
     private async Task<SwitchResult> TabletForPeerAsync(string from, string action, string tablet, string to)
     {
+        if (action == TabletAction.Report) return new SwitchResult(true, OwnReport());
         if (installing || closing) return new SwitchResult(false, $"{MachineName} 正在重启，请稍后再试。");
         if (action == TabletAction.Ask)
             return missing.Contains(tablet) ? new SwitchResult(true, AskPermission(tablet)) : new SwitchResult(false, $"{MachineName} 不缺这个权限。");
