@@ -46,7 +46,9 @@ static int usable(const char *root, char *dotnet) {
     return found;
 }
 
-static void complain(CFStringRef text) {
+// The name of a text in Languages/*.lproj/Localizable.strings; macOS chooses the language.
+static void complain(CFStringRef name) {
+    CFStringRef text = CFBundleCopyLocalizedString(CFBundleGetMainBundle(), name, name, NULL);
     CFUserNotificationDisplayAlert(0, kCFUserNotificationStopAlertLevel, NULL, NULL, NULL, CFSTR("MonitorSwitch"), text, NULL, NULL, NULL, NULL);
 }
 
@@ -101,12 +103,12 @@ int main(int count, char **arguments) {
         *slash = 0;
         if (i == 1) snprintf(inside, sizeof inside, "%s/Resources/program", real);
     }
-    if (access(inside, R_OK) == 0 && !place(inside, real)) { complain(CFSTR("不能把程序文件放到你的“资源库”文件夹里。请检查磁盘空间和权限。")); return 1; }
+    if (access(inside, R_OK) == 0 && !place(inside, real)) { complain(CFSTR("NoPlace")); return 1; }
     snprintf(program, sizeof program, "%s/MonitorSwitch.Mac.dll", real);
-    if (access(program, R_OK) != 0) { complain(CFSTR("找不到 MonitorSwitch.Mac.dll。请把 MonitorSwitch.app 和其他文件放在同一个文件夹里。")); return 1; }
+    if (access(program, R_OK) != 0) { complain(CFSTR("NoProgram")); return 1; }
     snprintf(home, sizeof home, "%s/Library/Application Support/dotnetup/dotnet", getenv("HOME") ?: "");
     if (!usable(getenv("DOTNET_ROOT"), dotnet) && !usable("/usr/local/share/dotnet", dotnet) && !usable(home, dotnet)) {
-        complain(CFSTR("需要 .NET 10 运行时。请从 dotnet.microsoft.com 下载安装，再打开 MonitorSwitch。"));
+        complain(CFSTR("NoRuntime"));
         return 1;
     }
     char **all = calloc((size_t)count + 2, sizeof *all);

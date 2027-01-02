@@ -40,7 +40,7 @@ internal sealed class TabletLink : IDisposable
         byte[] head = new byte[4];
         await stream.ReadExactlyAsync(head, stop);
         uint length = BinaryPrimitives.ReadUInt32BigEndian(head);
-        if (length is 0 or >= MaxMessage) throw new InvalidDataException("平板发来的数据看不懂。");
+        if (length is 0 or >= MaxMessage) throw new Failure(Texts.Say("Tablet.BadData"));
         byte[] data = new byte[length];
         await stream.ReadExactlyAsync(data, stop);
         Trace("<", data);

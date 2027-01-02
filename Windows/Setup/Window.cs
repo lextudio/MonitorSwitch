@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using static MonitorSwitch.Setup.Language;
 
 namespace MonitorSwitch.Setup;
 
@@ -41,9 +42,9 @@ internal static unsafe class Window
 
     public static int Install()
     {
-        var first = Make(Cancelable | Links, Installation.Exists ? "更新 MonitorSwitch" : "安装 MonitorSwitch",
-            "从 GitHub 下载最新版，只安装给你自己，不需要管理员。\n\n文件夹：" + Installation.Folder + (Installation.Exists ? "\n正在运行的 MonitorSwitch 会先关闭。设置和配对会保留。" : ""),
-            Cancel, (InstallButton, "安装"));
+        var first = Make(Cancelable | Links, Say(Installation.Exists ? "Update MonitorSwitch" : "Install MonitorSwitch", Installation.Exists ? "更新 MonitorSwitch" : "安装 MonitorSwitch", Installation.Exists ? "更新 MonitorSwitch" : "安裝 MonitorSwitch"),
+            Say("Downloads the latest version from GitHub and installs it for you only, without an administrator.\n\nFolder: " + Installation.Folder + (Installation.Exists ? "\nA running MonitorSwitch is closed first. Settings and pairings stay." : ""), "从 GitHub 下载最新版，只安装给你自己，不需要管理员。\n\n文件夹：" + Installation.Folder + (Installation.Exists ? "\n正在运行的 MonitorSwitch 会先关闭。设置和配对会保留。" : ""), "從 GitHub 下載最新版，只安裝給你自己，不需要系統管理員。\n\n資料夾：" + Installation.Folder + (Installation.Exists ? "\n執行中的 MonitorSwitch 會先關閉。設定和配對會保留。" : "")),
+            Cancel, (InstallButton, Say("Install", "安装", "安裝")));
         AddRuntimeHint(first);
         int button;
         Marshal.ThrowExceptionForHR(TaskDialogIndirect(first, &button, null, null));
@@ -58,7 +59,7 @@ internal static unsafe class Window
     private static void AddRuntimeHint(Page* page)
     {
         if (Installation.HasRuntime) return;
-        page->Footer = Text($"还需要 .NET 10 运行时（x64）。<a href=\"{RuntimePage}\">去下载</a>");
+        page->Footer = Text(Say($"The .NET 10 Runtime (x64) is needed too. <a href=\"{RuntimePage}\">Download it</a>", $"还需要 .NET 10 运行时（x64）。<a href=\"{RuntimePage}\">去下载</a>", $"還需要 .NET 10 執行階段（x64）。<a href=\"{RuntimePage}\">前往下載</a>"));
         page->FooterIcon = WarningIcon;
     }
 
@@ -94,7 +95,7 @@ internal static unsafe class Window
             {
                 case clicked when (int)w == InstallButton:
                     Work();
-                    Go(window, Make(Progress | Timer, "正在安装 MonitorSwitch", "…", 0));
+                    Go(window, Make(Progress | Timer, Say("Installing MonitorSwitch", "正在安装 MonitorSwitch", "正在安裝 MonitorSwitch"), "…", 0));
                     return keepOpen;
                 case clicked when (int)w == StartButton: Installation.Start(); return 0;
                 case clicked when working: return keepOpen;
@@ -132,8 +133,8 @@ internal static unsafe class Window
         {
             working = false;
             result = failure == null ? 0 : 1;
-            var last = failure == null ? Make(Cancelable | Links, "MonitorSwitch 已安装", "以后可以从“开始”菜单打开。已配对的电脑会互相更新。", Close, (StartButton, "打开 MonitorSwitch"))
-                : Make(Cancelable, "没有安装成功", failure.Message, Close, (InstallButton, "再试一次"), ErrorIcon);
+            var last = failure == null ? Make(Cancelable | Links, Say("MonitorSwitch is installed", "MonitorSwitch 已安装", "MonitorSwitch 已安裝"), Say("It is in the Start menu. Paired computers update each other.", "以后可以从“开始”菜单打开。已配对的电脑会互相更新。", "以後可以從「開始」功能表開啟。已配對的電腦會互相更新。"), Close, (StartButton, Say("Open MonitorSwitch", "打开 MonitorSwitch", "開啟 MonitorSwitch")))
+                : Make(Cancelable, Say("It was not installed", "没有安装成功", "沒有安裝成功"), failure.Message, Close, (InstallButton, Say("Try again", "再试一次", "再試一次")), ErrorIcon);
             if (failure == null) AddRuntimeHint(last);
             Go(window, last);
             return;

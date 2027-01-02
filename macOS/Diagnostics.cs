@@ -94,7 +94,7 @@ internal static class Diagnostics
             return answer.Sent ? 0 : 1;
         }
         catch (OperationCanceledException) { Console.Error.WriteLine($"No paired computer named {name} was heard."); return 3; }
-        catch (Exception exception) when (exception is IOException or SocketException or InvalidDataException) { Console.Error.WriteLine(exception.Message); return 4; }
+        catch (Exception exception) when (exception is IOException or SocketException or InvalidDataException or Failure) { Console.Error.WriteLine(exception.Message); return 4; }
     }
 }
 
@@ -119,19 +119,19 @@ public partial class MainWindow
 
     private async void ShowReport(Peer? peer, string name)
     {
-        if (peer != null) Status.Text = $"正在取 {name} 的诊断信息…";
+        if (peer != null) Tell(Texts.Say("Report.Fetching", name));
         var answer = peer == null ? new SwitchResult(true, OwnReport()) : await AskTabletAsync(peer, TabletAction.Report, TabletAction.Report);
-        if (peer != null) Status.Text = answer.Sent ? $"已取到 {name} 的诊断信息。" : answer.Problem;
+        if (peer != null) Tell(answer.Sent ? Texts.Say("Report.Fetched", name) : answer.Problem);
         if (!answer.Sent || closing) return;
-        var (dialog, panel) = NewDialog($"{name} 的诊断信息");
+        var (dialog, panel) = NewDialog(Texts.Get("Report.Title", name));
         dialog.Width = 720;
-        panel.Children.Add(Note("只能查看。里面没有密钥、序列号和用户名。"));
+        panel.Children.Add(Note(Texts.Get("Report.Note")));
         panel.Children.Add(new TextBox
         {
             Text = answer.Problem, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 380, FontSize = 11, FontFamily = new FontFamily("Menlo, Consolas"),
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 4, 0, 0),
         });
-        AddDialogButtons(dialog, panel, "复制", () =>
+        AddDialogButtons(dialog, panel, Texts.Get("Report.Copy"), () =>
         {
             try { Clipboard.SetText(answer.Problem); return true; }
             catch (ExternalException) { return false; } // another program has the clipboard now

@@ -18,9 +18,12 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        Texts.Choose(settings.Language);
         InitializeComponent();
         PlatformText.Text = $"MonitorSwitch {PeerUpdate.ThisVersion}  ·  {MachineName}";
         System.ComponentModel.DependencyPropertyDescriptor.FromProperty(System.Windows.Controls.TextBlock.TextProperty, typeof(System.Windows.Controls.TextBlock)).AddValueChanged(Status, (_, _) => Diagnostics.Note(Status.Text));
+        Tell(Texts.Say("Window.Looking"));
+        ShowLanguage();
         SourceInitialized += (_, _) => WindowsTray.Attach(this);
         Loaded += async (_, _) => { KeepChrome(); await RefreshAsync(); StartPeers(); WatchDisplays(); StartTablets(); Started(); };
         Closed += (_, _) => StopPeers();
@@ -45,7 +48,7 @@ public partial class MainWindow : Window
     {
         PeerUpdate.ReportStarted();
         if (Environment.GetCommandLineArgs().Contains("--minimized")) WindowState = WindowState.Minimized;
-        if (Environment.GetCommandLineArgs().Contains("--updated")) Status.Text = $"已更新到 {PeerUpdate.ThisVersion}。";
+        if (Environment.GetCommandLineArgs().Contains("--updated")) Tell(Texts.Say("Update.Done", PeerUpdate.ThisVersion));
         // The program before needs a moment to end.
         await Task.Delay(TimeSpan.FromSeconds(10));
         try { PeerUpdate.RemovePrevious(); } catch (Exception) { /* next time */ }
@@ -72,9 +75,9 @@ public partial class MainWindow : Window
             LearnFromPeers();
             Render();
             peers?.Update();
-            Status.Text = DisplayStatus();
+            Tell(DisplayStatus());
         }
-        catch (Exception ex) { Status.Text = ex.Message; }
+        catch (Exception ex) { Tell(Said.Of(ex)); }
         finally { busy = false; RefreshButton.IsEnabled = true; }
     }
 
@@ -88,11 +91,11 @@ public partial class MainWindow : Window
     private async Task ReleaseSignalAsync(DisplayInfo display)
     {
         if (busy) return;
-        if (MessageBox.Show("将暂时停止此 Mac 向这台显示器输出视频，并在约 8 秒后尝试恢复。显示器会自动选择输入，无法保证选择目标设备。必须保持 MacBook 内建屏幕开启。\n\n如果恢复失败，可能需要重新连接显示器或重启。继续吗？", "实验性自动切换", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        if (MessageBox.Show(Texts.Get("Recovery.Question"), Texts.Get("Recovery.Title"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
         string helper = Path.Combine(AppContext.BaseDirectory, "recovery-helper", "SignalRecovery.dll");
-        if (!File.Exists(helper)) { Status.Text = "找不到信号恢复程序，请重新构建应用。"; return; }
+        if (!File.Exists(helper)) { Tell(Texts.Say("Recovery.NoHelper")); return; }
         string dotnet = Path.Combine(Environment.GetEnvironmentVariable("DOTNET_ROOT") ?? "/usr/local/share/dotnet", "dotnet");
-        if (!File.Exists(dotnet)) { Status.Text = "找不到 .NET 运行时，无法启动恢复程序。"; return; }
+        if (!File.Exists(dotnet)) { Tell(Texts.Say("Recovery.NoRuntime")); return; }
         busy = true;
         try
         {
@@ -100,46 +103,18 @@ public partial class MainWindow : Window
             process.StartInfo.ArgumentList.Add(helper); process.StartInfo.ArgumentList.Add(display.Selector);
             process.Start();
             Task<string> stderr = process.StandardError.ReadToEndAsync();
-            while (await process.StandardOutput.ReadLineAsync() is string line) Status.Text = line;
+            // The name of a text, and what belongs in it.
+            while (await process.StandardOutput.ReadLineAsync() is string line && line.Split((char)9) is { } parts) Tell(Texts.Say(parts[0], [.. parts[1..]]));
             await process.WaitForExitAsync();
             string error = await stderr;
-            if (process.ExitCode != 0 && !string.IsNullOrWhiteSpace(error)) Status.Text = error.Trim();
+            if (process.ExitCode != 0 && !string.IsNullOrWhiteSpace(error)) Tell(error.Trim());
         }
-        catch (Exception ex) { Status.Text = $"恢复程序无法启动：{ex.Message}"; }
+        catch (Exception ex) { Tell(Texts.Say("Recovery.NotStarted", Said.Of(ex))); }
         finally { busy = false; }
     }
 
-    private static FrameworkElement DeviceIcon(string type, bool active, string? tint = null)
-    {
-        var canvas = new Canvas { Width = 24, Height = 24, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        Brush color = Brush(tint ?? (active ? "#3F74CB" : "#66738A"));
-        void Shape(string data, Brush fill)
-        {
-            canvas.Children.Add(new System.Windows.Shapes.Path { Data = Geometry.Parse(data), Fill = fill });
-        }
-
-        switch (type)
-        {
-            case "Windows":
-                Shape("M2,3 L11,3 L11,11 L2,11 Z M13,3 L22,3 L22,11 L13,11 Z M2,13 L11,13 L11,21 L2,21 Z M13,13 L22,13 L22,21 L13,21 Z", color);
-                break;
-            case "macOS":
-                Shape("M12,6 C9,3.5 4,5.4 4,10 C4,13.7 6.2,18.7 8.7,20 C10,20.6 11,19.6 12.2,19.6 C13.5,19.6 14.3,20.6 15.7,20 C17.5,19.2 19,16.4 19.6,14.7 C17.1,13.4 17,10.2 19.3,8.7 C17.8,5.7 14.7,4.3 12,6 Z M12.2,4.7 C12.4,2.4 14.3,0.8 16.4,1 C16.3,3.1 14.7,4.9 12.2,4.7 Z", color);
-                break;
-            case "Linux":
-                Shape("M12,2 C8,2 6.8,5.3 6.8,9 C6.8,11.8 5.1,13.8 4.6,17.1 C4.2,19.9 6.5,21.3 12,21.3 C17.5,21.3 19.8,19.9 19.4,17.1 C18.9,13.8 17.2,11.8 17.2,9 C17.2,5.3 16,2 12,2 Z", color);
-                Shape("M12,10 C8.9,10 7.7,13.6 7.7,16.5 C7.7,18.5 9.3,19.5 12,19.5 C14.7,19.5 16.3,18.5 16.3,16.5 C16.3,13.6 15.1,10 12,10 Z M9,6 L10.4,6 L10.4,8 L9,8 Z M13.6,6 L15,6 L15,8 L13.6,8 Z", Brushes.White);
-                Shape("M10,9 L14,9 L12,11 Z", Brush("#E6A444"));
-                break;
-            default:
-                Shape("M3,4 L21,4 L21,17 L3,17 Z M5,6 L5,15 L19,15 L19,6 Z M9,18 L15,18 L16,20 L8,20 Z", color);
-                break;
-        }
-        return canvas;
-    }
-
-    private void Save() { try { settings.Save(); } catch (Exception ex) { MessageBox.Show($"无法保存设置：{ex.Message}"); } }
-    private static string InputName(int value) => value switch { 15 => "DisplayPort 1", 16 => "DisplayPort 2", 17 => "HDMI 1", 18 => "HDMI 2", 27 => "USB-C", _ => $"输入 {value}" };
+    private void Save() { try { settings.Save(); } catch (Exception ex) { MessageBox.Show(Texts.Get("Settings.NotSaved", ex.Message)); } }
+    private static string InputName(int value) => value switch { 15 => "DisplayPort 1", 16 => "DisplayPort 2", 17 => "HDMI 1", 18 => "HDMI 2", 27 => "USB-C", _ => Texts.Get("Input.Code", value) };
 }
 
 internal static class MacWindowChrome
@@ -180,10 +155,10 @@ internal static class MacWindowChrome
 
 internal sealed class DisplayInfo
 {
-    public string Name { get; set; } = "显示器";
+    public string Name { get; set; } = Texts.Get("Display.Unnamed");
     public string Selector { get; set; } = "";
-    public string Manufacturer { get; set; } = "未知厂商";
-    public string Edid { get; set; } = "未知";
+    public string Manufacturer { get; set; } = "";
+    public string Edid { get; set; } = "";
     /// <summary>The input it shows, as the computer in charge says.</summary>
     public int? Current { get; set; }
     /// <summary>The input this computer has read itself.</summary>
@@ -266,7 +241,7 @@ internal static class MacDisplays
                 var buffer = new byte[128];
                 if (!CFStringGetCString(text, buffer, buffer.Length, 0x08000100)) continue;
                 string selector = System.Text.Encoding.UTF8.GetString(buffer).TrimEnd('\0');
-                result.Add(new DisplayInfo { Name = $"外接显示器 {result.Count + 1}", Selector = selector });
+                result.Add(new DisplayInfo { Name = Texts.Get("Display.Numbered", result.Count + 1), Selector = selector });
             }
             finally { CFRelease(text); }
         }
@@ -278,14 +253,14 @@ internal sealed class InputEntry
 {
     public int Code { get; set; } = 17;
     public string Name { get; set; } = "";
-    public string Type { get; set; } = "未知";
+    public string Type { get; set; } = DeviceType.Unknown;
     // Learned from the computer itself over the network; what the user has typed above goes first.
     public string? PeerId { get; set; }
     public string PeerName { get; set; } = "";
-    public string PeerType { get; set; } = "未知";
+    public string PeerType { get; set; } = DeviceType.Unknown;
     public string PeerForm { get; set; } = "";
     public bool PeerSure { get; set; }
-    public void ForgetPeer() => (PeerId, PeerName, PeerType, PeerForm, PeerSure) = (null, "", "未知", "", false);
+    public void ForgetPeer() => (PeerId, PeerName, PeerType, PeerForm, PeerSure) = (null, "", DeviceType.Unknown, "", false);
 }
 
 internal sealed class Settings
@@ -315,6 +290,8 @@ internal sealed class Settings
     public ScreenArrangement? Arrangement { get; set; }
     public string PeerId { get; set; } = Guid.NewGuid().ToString();
     public bool FindPeers { get; set; } = true;
+    /// <summary>One of <see cref="Texts.Languages"/>; null for the language of the system.</summary>
+    public string? Language { get; set; }
     /// <summary>Signs the updates this computer hands over.</summary>
     public string? PrivateKey { get; set; }
     /// <summary>The paired computers, by id, with the key that has to sign their updates.</summary>
@@ -345,18 +322,18 @@ internal static class M1Ddc
 {
     public static async Task<string> RunAsync(params string[] arguments)
     {
-        if (!OperatingSystem.IsMacOS()) throw new PlatformNotSupportedException("此版本需要 macOS 和 m1ddc。");
+        if (!OperatingSystem.IsMacOS()) throw new Failure(Texts.Say("M1ddc.OnlyMac"));
         string? executable = new[] { "/opt/homebrew/bin/m1ddc", "/usr/local/bin/m1ddc" }.FirstOrDefault(File.Exists);
-        if (executable == null) throw new FileNotFoundException("找不到 m1ddc。请先运行 brew install m1ddc。");
+        if (executable == null) throw new Failure(Texts.Say("M1ddc.Missing"));
         using var process = new Process { StartInfo = new ProcessStartInfo(executable) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true } };
         foreach (string argument in arguments) process.StartInfo.ArgumentList.Add(argument);
         process.Start();
         Task<string> stdout = process.StandardOutput.ReadToEndAsync(); Task<string> stderr = process.StandardError.ReadToEndAsync();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         try { await process.WaitForExitAsync(timeout.Token); }
-        catch (OperationCanceledException) { try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { } throw new TimeoutException("m1ddc 响应超时。请检查显示器连接和 DDC/CI 设置。"); }
+        catch (OperationCanceledException) { try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { } throw new Failure(Texts.Say("M1ddc.Timeout")); }
         string output = await stdout; string error = await stderr;
-        if (process.ExitCode != 0) throw new InvalidOperationException($"m1ddc 失败：{(string.IsNullOrWhiteSpace(error) ? output.Trim() : error.Trim())}");
+        if (process.ExitCode != 0) throw new Failure(Texts.Say("M1ddc.Failed", string.IsNullOrWhiteSpace(error) ? output.Trim() : error.Trim()));
         return output;
     }
 }

@@ -3,6 +3,7 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleIdentifier</key><string>com.lextudio.monitorswitch</string>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>CFBundleName</key><string>MonitorSwitch</string>
     <key>CFBundleExecutable</key><string>MonitorSwitch</string>
     <key>CFBundleIconFile</key><string>MonitorSwitch</string>
@@ -12,7 +13,7 @@
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <!-- The window belongs to the program it starts, which has its own place in the Dock. -->
     <key>LSUIElement</key><true/>
-    <key>NSLocalNetworkUsageDescription</key><string>MonitorSwitch 在局域网里查找其他电脑和平板。</string>
+    <key>NSLocalNetworkUsageDescription</key><string>MonitorSwitch looks for your other computers and tablets in the local network.</string>
     <key>NSBonjourServices</key><array><string>_opensidecar._tcp</string></array>
 </dict>
 </plist>

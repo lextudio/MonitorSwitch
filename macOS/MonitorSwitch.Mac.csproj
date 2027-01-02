@@ -7,7 +7,10 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- The computers in a network tell each other this: raise it with every release. -->
-    <Version>1.5.10</Version>
+    <Version>1.6.0</Version>
+    <!-- The languages of the window, see Languages/Texts.cs. OpenAvalon brings its own texts in many more. -->
+    <NeutralLanguage>en</NeutralLanguage>
+    <SatelliteResourceLanguages>en;zh-Hans;zh-Hant</SatelliteResourceLanguages>
     <ApplicationIcon>../MonitorSwitch.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
@@ -17,6 +20,8 @@
     <PackageReference Include="Vortice.MediaFoundation" Version="3.9.0" />
     <Compile Remove="SignalRecovery/**/*.cs" />
     <Compile Include="../Ddc.cs" Link="Ddc.cs" />
+    <None Include="../THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
+    <StarterTexts Include="Starter/Languages/**/*.strings" />
     <ProjectReference Include="SignalRecovery/SignalRecovery.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <Target Name="CopySignalRecovery" AfterTargets="Build">
@@ -41,10 +46,11 @@
   <PropertyGroup>
     <MacSigner Condition="'$(MacSigner)' == ''">-</MacSigner>
   </PropertyGroup>
-  <Target Name="BuildStarter" AfterTargets="Build" Condition="$([MSBuild]::IsOSPlatform('OSX'))" Inputs="Starter/main.c;Starter/Info.plist;$(MSBuildProjectFile)" Outputs="$(OutDir)MonitorSwitch.app/Contents/MacOS/MonitorSwitch">
+  <Target Name="BuildStarter" AfterTargets="Build" Condition="$([MSBuild]::IsOSPlatform('OSX'))" Inputs="Starter/main.c;Starter/Info.plist;@(StarterTexts);$(MSBuildProjectFile)" Outputs="$(OutDir)MonitorSwitch.app/Contents/MacOS/MonitorSwitch">
     <RemoveDir Directories="$(OutDir)MonitorSwitch.app" />
     <MakeDir Directories="$(OutDir)MonitorSwitch.app/Contents/MacOS" />
     <Copy SourceFiles="Starter/Info.plist" DestinationFolder="$(OutDir)MonitorSwitch.app/Contents/" />
+    <Copy SourceFiles="@(StarterTexts)" DestinationFiles="@(StarterTexts->'$(OutDir)MonitorSwitch.app/Contents/Resources/%(RecursiveDir)%(Filename)%(Extension)')" />
     <Exec Command="clang -Wall -Wextra -Werror -O2 -arch arm64 -mmacosx-version-min=14.0 -framework CoreFoundation Starter/main.c -o &quot;$(OutDir)MonitorSwitch.app/Contents/MacOS/MonitorSwitch&quot;" />
     <Exec Command="codesign --force --options runtime --sign &quot;$(MacSigner)&quot; &quot;$(OutDir)MonitorSwitch.app&quot;" />
   </Target>

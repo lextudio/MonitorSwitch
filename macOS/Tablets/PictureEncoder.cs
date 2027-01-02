@@ -33,7 +33,7 @@ internal sealed unsafe class PictureEncoder : IDisposable
         self = GCHandle.Alloc(this);
         const uint h264 = 0x61766331;
         int result = VTCompressionSessionCreate(IntPtr.Zero, width, height, h264, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, &Done, GCHandle.ToIntPtr(self), out session);
-        if (result != 0) { self.Free(); throw new InvalidOperationException($"视频编码器没有启动（{result}）。"); }
+        if (result != 0) { self.Free(); throw new Failure(Texts.Say("Encoder.NotStarted", result)); }
         Set("RealTime", Apple.True);
         Set("AllowFrameReordering", Apple.False);
         Set("ProfileLevel", Apple.Constant(VT, "kVTProfileLevel_H264_High_AutoLevel"));

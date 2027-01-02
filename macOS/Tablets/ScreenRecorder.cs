@@ -22,14 +22,14 @@ internal sealed class ScreenRecorder : IAsyncDisposable
     private static readonly Lazy<IntPtr> OutputType = new(DefineOutput);
 
     private readonly Action<IntPtr> frame;
-    private readonly Action<string> ended;
+    private readonly Action<Said> ended;
     private IntPtr stream, output;
 
-    private ScreenRecorder(Action<IntPtr> frame, Action<string> ended) => (this.frame, this.ended) = (frame, ended);
+    private ScreenRecorder(Action<IntPtr> frame, Action<Said> ended) => (this.frame, this.ended) = (frame, ended);
 
     /// <param name="frame">Gets each new picture, a CVPixelBuffer that is valid during the call only. Called on a thread of the system.</param>
     /// <param name="ended">The recording ended by itself, with the reason.</param>
-    public static async Task<ScreenRecorder> StartAsync(uint screen, int width, int height, Action<IntPtr> frame, Action<string> ended)
+    public static async Task<ScreenRecorder> StartAsync(uint screen, int width, int height, Action<IntPtr> frame, Action<Said> ended)
     {
         NativeLibrary.Load(Apple.ScreenCaptureKit);
         var recorder = new ScreenRecorder(frame, ended);
@@ -62,7 +62,7 @@ internal sealed class ScreenRecorder : IAsyncDisposable
             if (problem.Length > 0) throw new InvalidOperationException(problem);
             await Task.Delay(250);
         }
-        throw new InvalidOperationException("macOS 没有列出新建的虚拟屏幕。");
+        throw new Failure(Texts.Say("Screen.NotListed"));
     }
 
     private void Create(IntPtr display, int width, int height)

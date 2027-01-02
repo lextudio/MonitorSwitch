@@ -106,23 +106,23 @@ public partial class MainWindow
             if (tablets.Contains(tablet))
             {
                 bool shows = session?.State == TabletState.Showing, ready = shows || MissingForScreen() == null;
-                Connect(screen, Own(), "扩展屏幕", shows, ready ? () => SwitchTabletAsync(tablet, null) : null, setUp: ready ? null : () => ShowGuide(settings.PeerId, MachineName));
+                Connect(screen, Own(), Texts.Get("Screen.Extended"), shows, ready ? () => SwitchTabletAsync(tablet, null) : null, setUp: ready ? null : () => ShowGuide(settings.PeerId, MachineName));
             }
             foreach (var peer in online)
                 if (peer.Tablets.FirstOrDefault(other => other.Id == tablet.Id) is { } place)
                 {
                     bool ready = place.Shows || !IsPaired(peer) || !peer.Missing.Any(Permission.IsForScreen);
-                    Connect(screen, Other(peer), "扩展屏幕", place.Shows && session?.State != TabletState.Showing, IsPaired(peer) && ready ? () => SwitchTabletAsync(tablet, peer) : null, setUp: ready ? null : () => ShowGuide(peer.Id, peer.Name));
+                    Connect(screen, Other(peer), Texts.Get("Screen.Extended"), place.Shows && session?.State != TabletState.Showing, IsPaired(peer) && ready ? () => SwitchTabletAsync(tablet, peer) : null, setUp: ready ? null : () => ShowGuide(peer.Id, peer.Name));
                 }
             // A computer with another program for the tablet.
             if (session is { HolderName.Length: > 0, HolderId: { } holder } && online.All(peer => peer.Id != holder))
-                Connect(screen, Computer(holder, new Device(session.HolderName, "macOS", DeviceArt.FormOf(session.HolderName), false, false)), "扩展屏幕", true, null);
+                Connect(screen, Computer(holder, new Device(session.HolderName, "macOS", DeviceArt.FormOf(session.HolderName), false, false)), Texts.Get("Screen.Extended"), true, null);
         }
         // This computer and the paired ones are in the picture also without a screen, as one with its own panel only.
         Own();
         foreach (var peer in online.Where(IsPaired)) Other(peer);
         // This one first, then those with a name. A switch does not change the order.
-        var ordered = computers.Values.OrderBy(computer => computer.Device.Mine ? 0 : computer.Device.Type == "未知" ? 2 : 1).ThenBy(computer => computer.Device.Name, StringComparer.CurrentCulture).ThenBy(computer => computer.Key, StringComparer.Ordinal).ToList();
+        var ordered = computers.Values.OrderBy(computer => computer.Device.Mine ? 0 : computer.Device.Type == DeviceType.Unknown ? 2 : 1).ThenBy(computer => computer.Device.Name, StringComparer.CurrentCulture).ThenBy(computer => computer.Key, StringComparer.Ordinal).ToList();
         return (screens, ordered);
     }
 
@@ -200,7 +200,7 @@ public partial class MainWindow
             .. above.Select((screen, lane) => Wires(screen, screenHeight, screenHeight + 22 + lane * LaneHeight, cardTop)),
             .. below.Select((screen, lane) => Wires(screen, belowTop, belowTop - 22 - lane * LaneHeight, cardBottom)),
         ]);
-        wires.SharedClick += () => Status.Text = "这一段是几台电脑共用的。请点靠近电脑的那一段，或者电脑边上的接口。";
+        wires.SharedClick += () => Tell(Texts.Say("Map.SharedWire"));
         canvas.Children.Add(wires);
         // With many screens only the wires in use are drawn, and the pointer or the keyboard brings the others.
         void Ask(FrameworkElement element, Func<WireDiagram.Wire, bool> which)
@@ -243,8 +243,8 @@ public partial class MainWindow
             }
 
         var panel = new DockPanel();
-        string text = screens.Count == 0 ? "这里显示几台电脑共用的屏幕，点一下就能切换。"
-            : "点电脑，把它连着的屏幕都切给它；点" + (isMany ? "接口，只切那一块。指着屏幕或电脑，能看到它的连线。" : "连线或接口，只切那一块。") + (isSingle ? "右键可以编辑。" : "屏幕可以拖动，右键可以编辑。");
+        string text = screens.Count == 0 ? Texts.Get("Map.HintEmpty")
+            : Texts.Get("Map.Hint") + (isMany ? Texts.Get("Map.HintMany") : Texts.Get("Map.HintFew")) + (isSingle ? Texts.Get("Map.HintSingle") : Texts.Get("Map.HintDrag"));
         var hint = new TextBlock { Text = text, Foreground = Brush("#6F7888"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(1, 0, 0, 12) };
         DockPanel.SetDock(hint, Dock.Top);
         panel.Children.Add(hint);
@@ -298,14 +298,14 @@ public partial class MainWindow
     private FrameworkElement DrawNoScreen()
     {
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(22, 0, 22, 0) };
-        text.Children.Add(Centered("还没有共用的屏幕", 16, FontWeights.SemiBold, "#4A5568", new Thickness(0, 0, 0, 10)));
-        foreach (string way in new[] { "把一台外接显示器同时接到两台电脑（要支持 DDC/CI）", "或者在 iPad 上打开 OpenDisplay，当作扩展屏幕" })
+        text.Children.Add(Centered(Texts.Get("Map.NoScreens"), 16, FontWeights.SemiBold, "#4A5568", new Thickness(0, 0, 0, 10)));
+        foreach (string way in new[] { Texts.Get("Map.WayDisplay"), Texts.Get("Map.WayTablet") })
         {
             var line = Centered(way, 12, FontWeights.Normal, "#6F7888", new Thickness(0, 0, 0, 5));
             line.TextWrapping = TextWrapping.Wrap;
             text.Children.Add(line);
         }
-        var connect = new Button { Content = "连接 iPad…", HorizontalAlignment = HorizontalAlignment.Center, Padding = new Thickness(18, 8, 18, 8), Margin = new Thickness(0, 10, 0, 0), Background = Brush("#3F74CB"), Foreground = Brushes.White };
+        var connect = new Button { Content = Texts.Get("Map.ConnectTablet"), HorizontalAlignment = HorizontalAlignment.Center, Padding = new Thickness(18, 8, 18, 8), Margin = new Thickness(0, 10, 0, 0), Background = Brush("#3F74CB"), Foreground = Brushes.White };
         connect.Click += (_, _) => ShowGuide(settings.PeerId, MachineName);
         text.Children.Add(connect);
         var box = new Grid { Height = 180 };
@@ -320,8 +320,8 @@ public partial class MainWindow
     {
         var active = node.Connections.FirstOrDefault(connection => connection.Active);
         string detail = node.Display is { } display
-            ? Maker(display.Manufacturer) + (ControllersOf(display).FirstOrDefault() is { } controller ? $" · 由 {controller.Name} 切换" : " · 没有能切换它的电脑")
-            : "平板" + (PanelOf(node.Tablet!) is { } size ? $" · {size.Width} × {size.Height}" : "");
+            ? Maker(display.Manufacturer) + (ControllersOf(display).FirstOrDefault() is { } controller ? Texts.Get("Map.SwitchedBy", controller.Name) : Texts.Get("Map.SwitchedByNone"))
+            : Texts.Get("Map.Tablet") + (PanelOf(node.Tablet!) is { } size ? $" · {size.Width} × {size.Height}" : "");
         double whole = Math.Round(150 * scale);
         var panel = new StackPanel { Background = Brushes.Transparent, Height = TitleHeight + whole };
         var title = new StackPanel { Height = TitleHeight };
@@ -330,11 +330,13 @@ public partial class MainWindow
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 8, 0) };
         if (active != null)
         {
-            text.Children.Add(new Viewbox { Width = 28 * scale, Height = 28 * scale, Child = DeviceIcon(active.Computer.Device.Type, true, "#FFFFFF"), Margin = new Thickness(0, 0, 0, 5 * scale) });
+            var sign = (DeviceArt.IconOfSystem(active.Computer.Device.Type) ?? DeviceArt.IconOf(active.Computer.Device.Form)).Draw(32 * scale, "#FFFFFF");
+            sign.Margin = new Thickness(0, 0, 0, 4 * scale);
+            text.Children.Add(sign);
             text.Children.Add(Centered(active.Computer.Device.Name, scale < 1 ? 12 : 14, FontWeights.SemiBold, "#FFFFFF"));
         }
-        else text.Children.Add(Centered(node.Tablet != null ? "没有画面" : node.Display!.Current is int current ? InputName(current) : "当前接口未知", 13, FontWeights.SemiBold, "#FFFFFF"));
-        if (node.Connections.FirstOrDefault(IsMoving) is { } next) text.Children.Add(Centered($"正在切到 {next.Computer.Device.Name}…", 11, FontWeights.Normal, "#FFFFFF", new Thickness(0, 5 * scale, 0, 0)));
+        else text.Children.Add(Centered(node.Tablet != null ? Texts.Get("Map.NoPicture") : node.Display!.Current is int current ? InputName(current) : Texts.Get("Map.InputUnknown"), 13, FontWeights.SemiBold, "#FFFFFF"));
+        if (node.Connections.FirstOrDefault(IsMoving) is { } next) text.Children.Add(Centered(Texts.Get("Map.Moving", next.Computer.Device.Name), 11, FontWeights.Normal, "#FFFFFF", new Thickness(0, 5 * scale, 0, 0)));
         bool tablet = node.Tablet != null;
         bool upright = tablet && PanelOf(node.Tablet!) is { } held && held.Height > held.Width;
         var face = new Border { CornerRadius = new CornerRadius(5), Background = tablet && active == null ? Brush("#8A94A6") : Brush(node.Color), Child = text };
@@ -350,20 +352,20 @@ public partial class MainWindow
         foreach (var part in isAbove ? new[] { title, body } : [body, title]) panel.Children.Add(part);
         if (node.Display is { } shown)
         {
-            var add = new MenuItem { Header = "添加接口…" };
+            var add = new MenuItem { Header = Texts.Get("Map.AddInput") };
             add.Click += (_, _) => { var entries = settings.ForDisplay(shown); var entry = new InputEntry(); if (EditEntry(entry, true, entries)) { entries.Add(entry); Save(); Render(); } };
             panel.ContextMenu = new ContextMenu { Items = { add } };
-            panel.ToolTip = "右键添加接口";
+            panel.ToolTip = Texts.Get("Map.AddInputTip");
         }
         else if (SessionOf(node.Tablet!) != null || PeerShowing(node.Tablet!.Id) != null)
         {
-            var end = new MenuItem { Header = $"断开 {node.Name}" };
+            var end = new MenuItem { Header = Texts.Get("Map.Disconnect", node.Name) };
             end.Click += async (_, _) => await LeaveTabletAsync(node.Tablet!);
             panel.ContextMenu = new ContextMenu { Items = { end } };
-            panel.ToolTip = "右键断开";
+            panel.ToolTip = Texts.Get("Map.DisconnectTip");
         }
         // The same as dragging it there.
-        var move = new MenuItem { Header = isAbove ? "移到下面" : "移到上面" };
+        var move = new MenuItem { Header = isAbove ? Texts.Get("Map.MoveDown") : Texts.Get("Map.MoveUp") };
         move.Click += (_, _) => MoveScreen(node, !isAbove, int.MaxValue);
         (panel.ContextMenu ??= new ContextMenu()).Items.Add(move);
         return panel;
@@ -374,9 +376,18 @@ public partial class MainWindow
         var device = computer.Device;
         bool shown = computer.Connections.Any(connection => connection.Active);
         var content = new StackPanel();
-        content.Children.Add(DeviceArt.Draw(device.Form, DeviceIcon(device.Type, shown), device.Type != "未知"));
-        content.Children.Add(Centered(device.Name, 13, FontWeights.SemiBold, "#3F4C63", new Thickness(0, 7, 0, 1)));
-        content.Children.Add(Centered(device.Mine ? computer.Connections.Count > 0 ? "这台电脑" : "这台电脑 · 连接 iPad…" : device.Online ? "● 在线" : " ", 11, FontWeights.Normal, device.Online ? "#3E8F60" : "#6F7F98"));
+        content.Children.Add((device.Type == DeviceType.Unknown ? Pictogram.Unknown : DeviceArt.IconOf(device.Form)).Draw(66, shown ? "#3F4E66" : "#66738A"));
+        var name = Centered(device.Name, 13, FontWeights.SemiBold, "#3F4C63");
+        var line = new DockPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 3, 0, 1) };
+        if (DeviceArt.IconOfSystem(device.Type) is { } system)
+        {
+            var sign = system.Draw(16, shown ? "#3F74CB" : "#66738A");
+            sign.Margin = new Thickness(0, 0, 4, 0);
+            line.Children.Add(sign);
+        }
+        line.Children.Add(name);
+        content.Children.Add(line);
+        content.Children.Add(Centered(device.Mine ? computer.Connections.Count > 0 ? Texts.Get("Map.ThisComputer") : Texts.Get("Map.ThisComputerConnect") : device.Online ? Texts.Get("Map.Online") : " ", 11, FontWeights.Normal, device.Online ? "#3E8F60" : "#6F7F98"));
         var others = computer.Connections.Where(connection => !connection.Active && connection.Switch != null).DistinctBy(connection => connection.Screen).ToList();
         // The guide is for this computer and the paired ones, which have their id as the key.
         bool canGuide = device.Mine || PairedOnline().Any(peer => peer.Id == computer.Key);
@@ -386,19 +397,19 @@ public partial class MainWindow
         {
             Content = content, Height = CardHeight, Padding = new Thickness(7, 14, 7, 14), HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Background = Brush(shown ? "#FFFFFF" : "#F3F6FB"), BorderBrush = Brush(shown ? "#8795AE" : "#D5DDEA"), BorderThickness = new Thickness(shown ? 2 : 1),
-            ToolTip = needsGuide ? $"把 iPad 接到 {device.Name}" : others.Count > 0 ? $"把 {string.Join("、", others.Select(connection => connection.Screen.Name))} 切给 {device.Name}" : computer.Connections.Count > 0 ? $"{device.Name} 没有可以切换的屏幕" : $"{device.Name} 没有接共用的屏幕",
+            ToolTip = needsGuide ? Texts.Get("Map.TipGuide", device.Name) : others.Count > 0 ? Texts.Get("Map.TipSwitch", Texts.List(others.Select(connection => connection.Screen.Name)), device.Name) : computer.Connections.Count > 0 ? Texts.Get("Map.TipNothing", device.Name) : Texts.Get("Map.TipUnconnected", device.Name),
         };
         System.Windows.Automation.AutomationProperties.SetName(card, device.Name);
         card.Click += async (_, _) => { if (needsGuide) ShowGuide(computer.Key, device.Name); else await SwitchAsync(others); };
         if (canGuide && !hasTablet)
         {
-            var connect = new MenuItem { Header = "连接 iPad…" };
+            var connect = new MenuItem { Header = Texts.Get("Map.ConnectTablet") };
             connect.Click += (_, _) => ShowGuide(computer.Key, device.Name);
             card.ContextMenu = new ContextMenu { Items = { connect } };
         }
         if (canGuide)
         {
-            var report = new MenuItem { Header = "诊断信息…" };
+            var report = new MenuItem { Header = Texts.Get("Map.Report") };
             report.Click += (_, _) => ShowReport(device.Mine ? null : PairedOnline().FirstOrDefault(peer => peer.Id == computer.Key), device.Name);
             (card.ContextMenu ??= new ContextMenu()).Items.Add(report);
         }
@@ -408,14 +419,14 @@ public partial class MainWindow
     private static string Explain(Connection connection)
     {
         string name = connection.Computer.Device.Name;
-        return connection.Active ? $"{connection.Screen.Name} 正在显示 {name}" : connection.SetUp != null ? $"{name} 还没设置好，点这里开始设置，就能用 {connection.Screen.Name} 当屏幕" : connection.Switch != null ? $"{connection.Screen.Name} 切到 {name}（{connection.Label}）" : $"先和 {name} 配对，才能把 {connection.Screen.Name} 切给它";
+        return connection.Active ? Texts.Get("Wire.Shows", connection.Screen.Name, name) : connection.SetUp != null ? Texts.Get("Wire.SetUp", name, connection.Screen.Name) : connection.Switch != null ? Texts.Get("Wire.Switch", connection.Screen.Name, name, connection.Label) : Texts.Get("Wire.PairFirst", name, connection.Screen.Name);
     }
 
     private async Task UseConnectionAsync(Connection connection)
     {
         if (connection.SetUp != null) connection.SetUp();
         else if (!connection.Active && connection.Switch != null) await SwitchAsync([connection]);
-        else Status.Text = Explain(connection) + "。";
+        else Tell(Explain(connection) + "。");
     }
 
     private Button DrawTag(Connection connection)
@@ -443,9 +454,9 @@ public partial class MainWindow
         if (connection is { Entry: { } entry, Screen.Display: { } display })
         {
             var entries = settings.ForDisplay(display);
-            var edit = new MenuItem { Header = "编辑设备…" };
+            var edit = new MenuItem { Header = Texts.Get("Map.EditDevice") };
             edit.Click += (_, _) => { if (EditEntry(entry, false, entries)) { Save(); Render(); } };
-            var remove = new MenuItem { Header = "删除接口" };
+            var remove = new MenuItem { Header = Texts.Get("Map.RemoveInput") };
             remove.Click += (_, _) => { entries.Remove(entry); Save(); Render(); };
             tag.ContextMenu = new ContextMenu { Items = { edit, remove } };
         }

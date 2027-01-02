@@ -26,7 +26,7 @@ internal static class TestDisplay
 
     public static void Set(int input)
     {
-        if (Read() == null) throw new InvalidOperationException("显示器没有接受指令。");
+        if (Read() == null) throw new Failure(Texts.Say("Display.NotAccepted"));
         var state = Load();
         if (!state.NoSignal.Contains(input)) System.IO.File.WriteAllText(File!, JsonSerializer.Serialize(state with { Current = input }));
         System.IO.File.AppendAllText(File + ".log", $"{DateTime.Now:HH:mm:ss} {Name} sets {input}\n");

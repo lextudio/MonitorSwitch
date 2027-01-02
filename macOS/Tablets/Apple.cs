@@ -47,7 +47,7 @@ internal static class Apple
     [DllImport(CF)] private static extern unsafe IntPtr CFNumberCreate(IntPtr allocator, nint type, int* value);
     [DllImport(CF)] private static extern unsafe IntPtr CFDictionaryCreate(IntPtr allocator, IntPtr* keys, IntPtr* values, nint count, IntPtr keyCalls, IntPtr valueCalls);
 
-    public static IntPtr Class(string name) => objc_getClass(name) is var type && type != IntPtr.Zero ? type : throw new NotSupportedException($"这个 macOS 没有 {name}。");
+    public static IntPtr Class(string name) => objc_getClass(name) is var type && type != IntPtr.Zero ? type : throw new Failure(Texts.Say("Mac.NoClass", name));
     public static IntPtr Call(IntPtr target, string selector) => Send(target, sel_registerName(selector));
     public static IntPtr Call(IntPtr target, string selector, IntPtr a) => Send(target, sel_registerName(selector), a);
     public static IntPtr Call(IntPtr target, string selector, IntPtr a, IntPtr b) => Send(target, sel_registerName(selector), a, b);

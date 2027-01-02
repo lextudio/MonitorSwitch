@@ -43,7 +43,7 @@ $unused | ForEach-Object { Join-Path "$work/build" $_ } | Where-Object { Test-Pa
 $app = "$work/dmg/MonitorSwitch.app"
 $null = New-Item -ItemType Directory "$work/dmg", "$work/icon.iconset"
 /usr/bin/ditto "$work/build/MonitorSwitch.app" $app
-$null = New-Item -ItemType Directory "$app/Contents/Resources"
+$null = New-Item -ItemType Directory -Force "$app/Contents/Resources" # the texts of the starter are there already
 /usr/bin/ditto "$work/build" "$app/Contents/Resources/program"
 Remove-Item -Recurse "$app/Contents/Resources/program/MonitorSwitch.app"
 foreach ($size in 16, 32, 128, 256) {

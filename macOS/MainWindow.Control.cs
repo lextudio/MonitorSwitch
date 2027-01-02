@@ -47,32 +47,32 @@ public partial class MainWindow
         }
     }
 
-    private string DisplayStatus()
+    private Said DisplayStatus()
     {
-        if (displays.Count == 0) return DisplayService.Problem ?? "没有找到能切换的外接显示器。接上并打开它的 DDC/CI 后，会自己出现在这里。";
+        if (displays.Count == 0) return DisplayService.Problem ?? Texts.Say("Display.NoneFound");
         var usual = displays.Where(display => display.Inputs == null).Select(display => display.Name).ToList();
-        return usual.Count == 0 ? "接口由显示器报告，可右键填写各接口所连的设备。" : $"{string.Join("、", usual)} 的端口为常见输入代码，请按显示器的实际接口编辑。";
+        return usual.Count == 0 ? Texts.Say("Display.InputsReported") : Texts.Say("Display.InputsUsual", Texts.List(usual));
     }
 
     private async Task SwitchDeviceAsync(DisplayInfo display, InputEntry entry)
     {
         if (busy) return;
         string input = InputName(entry.Code);
-        if (entry.Code == display.Current) { Status.Text = $"{input} 已是当前输入。"; return; }
+        if (entry.Code == display.Current) { Tell(Texts.Say("Switch.Already", input)); return; }
         busy = true;
         try
         {
             var controllers = ControllersOf(display);
-            if (controllers.Count == 0) { Status.Text = "现在没有电脑能控制这台显示器。请在接着它的电脑上打开 MonitorSwitch，并和这台配对。"; return; }
+            if (controllers.Count == 0) { Tell(Texts.Say("Switch.NoController")); return; }
             foreach (var controller in controllers)
             {
-                Status.Text = controller.Peer == null ? $"正在切换到 {input}…" : $"正在请 {controller.Name} 切换到 {input}…";
+                Tell(controller.Peer == null ? Texts.Say("Switch.Switching", input) : Texts.Say("Switch.Asking", controller.Name, input));
                 SwitchResult result;
                 try { result = controller.Peer == null ? await SwitchHereAsync(display, entry.Code) : await update!.SwitchAsync(controller.Peer, display.PeerKey, display.SerialHash, entry.Code); }
-                catch (Exception) { result = new SwitchResult(false, $"连不上 {controller.Name}。"); }
-                if (!result.Sent) { Status.Text = result.Problem; continue; } // the next one may be able to
-                if (result.Problem.Length == 0) display.Current = entry.Code;
-                Status.Text = result.Problem.Length > 0 ? result.Problem : $"{controller.Name} 已切换到 {input}。";
+                catch (Exception) { result = new SwitchResult(false, Texts.Say("Peer.NoReply", controller.Name)); }
+                if (!result.Sent) { Tell(result.Problem); continue; } // the next one may be able to
+                if (result.Problem.IsEmpty) display.Current = entry.Code;
+                Tell(!result.Problem.IsEmpty ? result.Problem : Texts.Say("Switch.Done", controller.Name, input));
                 Render();
                 return;
             }
@@ -84,7 +84,7 @@ public partial class MainWindow
     private async Task<SwitchResult> SwitchHereAsync(DisplayInfo display, int input)
     {
         try { await DisplayService.SetInputAsync(display, input); }
-        catch (Exception ex) { return new SwitchResult(false, ex.Message); }
+        catch (Exception ex) { return new SwitchResult(false, Said.Of(ex)); }
         int? read = null;
         for (int i = 0; i < 3 && read != input; i++)
         {
@@ -94,7 +94,7 @@ public partial class MainWindow
         // Without an answer the command was accepted all the same. The next looks tell whether this computer still reaches the display.
         TakeOver(display, read ?? input);
         ReadingsChanged();
-        return new SwitchResult(true, read is int now && now != input ? $"显示器没有停在 {InputName(input)}，现在是 {InputName(now)}。那个接口可能没有信号。" : "");
+        return new SwitchResult(true, read is int now && now != input ? Texts.Say("Switch.NotStayed", InputName(input), InputName(now)) : "");
     }
 
     // Another computer asks. Only paired ones get here, see PeerUpdate.
@@ -102,13 +102,13 @@ public partial class MainWindow
     {
         for (int i = 0; i < 40 && busy; i++) await Task.Delay(250);
         var display = displays.FirstOrDefault(display => display.CanControl && IsSame(display, key, serial));
-        if (busy || installing || display == null) return new SwitchResult(false, $"{MachineName} 现在控制不了这台显示器。");
+        if (busy || installing || display == null) return new SwitchResult(false, Texts.Say("Switch.CannotNow", MachineName));
         busy = true;
         try
         {
-            string asks = peers?.Peers.FirstOrDefault(peer => peer.Id == from)?.Name ?? "另一台电脑";
+            string asks = peers?.Peers.FirstOrDefault(peer => peer.Id == from)?.Name ?? Texts.Get("Peer.Another");
             var result = await SwitchHereAsync(display, input);
-            Status.Text = result.Problem.Length > 0 ? result.Problem : $"已按 {asks} 的请求切换到 {InputName(input)}。";
+            Tell(!result.Problem.IsEmpty ? result.Problem : Texts.Say("Switch.DoneForPeer", asks, InputName(input)));
             return result;
         }
         finally { busy = false; }
@@ -155,7 +155,7 @@ public partial class MainWindow
         Save();
         Render();
         peers?.Update(now: true);
-        Status.Text = DisplayStatus();
+        Tell(DisplayStatus());
     }
 
     /// <summary>Notices a display that is connected, when somebody uses the buttons of one, or when one can no longer be reached.</summary>

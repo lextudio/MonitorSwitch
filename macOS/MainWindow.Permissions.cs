@@ -27,16 +27,16 @@ internal static class Permission
     public static bool IsForScreen(string permission) => permission is Screen or Remote || IsDriver(permission);
     public static bool IsDriver(string? permission) => permission is Driver or DriverForWindows10;
     /// <summary>What is wrong, in a few words.</summary>
-    public static string ProblemOf(string permission) => permission == Remote ? "正在被远程桌面使用" : "缺" + NameOf(permission);
-    public static string NameOf(string permission) => permission switch { Screen => "录屏权限", Driver => "虚拟显示器驱动", DriverForWindows10 => "能在 Windows 10 上用的虚拟显示器驱动", Size => "这块平板的屏幕尺寸", Remote => "把画面还给本机", _ => "本地网络权限" };
-    public static string HintOf(string permission) => permission switch
+    public static Said ProblemOf(string permission) => permission == Remote ? Texts.Say("Permission.InRemoteDesktop") : Texts.Say("Permission.Lacks", NameOf(permission));
+    public static Said NameOf(string permission) => permission switch { Screen => Texts.Say("Permission.Screen"), Driver => Texts.Say("Permission.Driver"), DriverForWindows10 => Texts.Say("Permission.Driver10"), Size => Texts.Say("Permission.Size"), Remote => Texts.Say("Permission.Remote"), _ => Texts.Say("Permission.Network") };
+    public static Said HintOf(string permission) => permission switch
     {
-        Screen => "没有它，画面送不到平板。",
-        Driver => "没有它，Windows 没有可以送到平板的屏幕。",
-        DriverForWindows10 => "新版驱动在 Windows 10 上能装上，但不会给出屏幕，要用 24.12.24 版。",
-        Remote => "在远程桌面里，Windows 不让程序用虚拟屏幕。",
-        Size => "没有它，画面不能铺满平板，也不够清楚。",
-        _ => "没有它，找不到平板和其他电脑。",
+        Screen => Texts.Get("Permission.ScreenHint"),
+        Driver => Texts.Get("Permission.DriverHint"),
+        DriverForWindows10 => Texts.Get("Permission.Driver10Hint"),
+        Remote => Texts.Get("Permission.RemoteHint"),
+        Size => Texts.Get("Permission.SizeHint"),
+        _ => Texts.Get("Permission.NetworkHint"),
     };
     private static string PaneOf(string permission) => permission == Screen ? "Privacy_ScreenCapture" : "Privacy_LocalNetwork";
 
@@ -115,25 +115,25 @@ public partial class MainWindow
 
     private bool askingForSize;
 
-    private string AskWindows(string permission)
+    private Said AskWindows(string permission)
     {
         if (permission == Permission.DriverForWindows10)
         {
             Process.Start(new ProcessStartInfo(WindowsDriver.PageForWindows10) { UseShellExecute = true })?.Dispose();
-            return $"{MachineName} 的浏览器已打开 24.12.24 版的下载页。点 {MachineName} 连到 iPad 的虚线，向导里有安装步骤。";
+            return Texts.Say("Ask.Driver10", MachineName);
         }
         if (permission == Permission.Driver)
         {
             Process.Start(new ProcessStartInfo(WindowsDriver.Page) { UseShellExecute = true })?.Dispose();
-            return $"{MachineName} 的浏览器已打开下载页：下载 VirtualDriverControl 并运行，点 Download & install，Windows 会请你确认一次。装好后这里会自己发现。";
+            return Texts.Say("Ask.Driver", MachineName);
         }
         if (permission == Permission.Remote)
         {
             ReturnToConsole();
-            return $"请在 {MachineName} 的远程桌面里允许 MonitorSwitch 用管理员身份做这一步。远程桌面随后会断开，这是正常的。";
+            return Texts.Say("Ask.Remote", MachineName);
         }
         if (WantedPanel is { } panel && !askingForSize) SetWindowsSize(panel);
-        return $"请在 {MachineName} 上允许 MonitorSwitch 用管理员身份改一次驱动的设置。虚拟屏幕会重新启动，平板的画面会断几秒。";
+        return Texts.Say("Ask.Size", MachineName);
     }
 
     private bool returning;
@@ -145,7 +145,7 @@ public partial class MainWindow
         try
         {
             bool done = await WindowsDriver.RunAsAdministratorAsync(WindowsSession.ReturnArgument);
-            Status.Text = done ? "画面已还给这台电脑。" : "没有把画面还给这台电脑，远程桌面还在用它。";
+            Tell(done ? Texts.Say("Remote.Returned") : Texts.Say("Remote.NotReturned"));
             // Nobody sees the guide here any more; the iPad is given to this computer from another one.
             if (done) guide?.Close();
         }
@@ -158,10 +158,10 @@ public partial class MainWindow
         askingForSize = true;
         try
         {
-            if (!await WindowsDriver.AskForSizeAsync(panel)) { Status.Text = "没有改成虚拟屏幕的尺寸。"; return; }
+            if (!await WindowsDriver.AskForSizeAsync(panel)) { Tell(Texts.Say("Size.NotSet")); return; }
             // The driver needs a moment to start again.
             for (int i = 0; i < 30 && (WindowsScreen.Find() == null || !WindowsScreen.HasSize(panel)); i++) await Task.Delay(500);
-            Status.Text = "虚拟屏幕的尺寸已设好。";
+            Tell(Texts.Say("Size.Set"));
             if (tabletSession is { State: TabletState.Showing or TabletState.Starting } session && !tabletBusy)
             {
                 tabletBusy = true;
@@ -174,37 +174,38 @@ public partial class MainWindow
     }
 
     /// <summary>Asks macOS for a permission, which shows its question only once; after that the page of the settings opens.</summary>
-    private string AskPermission(string permission)
+    private Said AskPermission(string permission)
     {
         if (OperatingSystem.IsWindows() && Permission.Test == null) return AskWindows(permission);
-        string after = permission == Permission.Screen ? "允许 MonitorSwitch，然后重新打开它。" : "允许 MonitorSwitch。";
+        Said after = permission == Permission.Screen ? Texts.Say("Ask.AllowAndRestart") : Texts.Say("Ask.Allow");
         bool shows = false;
         if (Permission.Test == null)
         {
             // Asked from elsewhere, macOS would name the program that started this one.
             bool isOwn = PeerUpdate.IsInApplication || PeerUpdate.Application == null;
-            if (permission == Permission.Screen && isOwn && ScreenRecorder.Ask()) return "已经有录屏权限了。";
+            if (permission == Permission.Screen && isOwn && ScreenRecorder.Ask()) return Texts.Say("Ask.HasScreen");
             // macOS shows its question about the network by itself, at the first try.
             bool isAsking = permission == Permission.Screen && isOwn && !settings.ScreenAsked;
             if (!isAsking) shows = Permission.OpenSettings(permission);
             else { settings.ScreenAsked = true; Save(); }
-            if (shows && !isOwn) after = "允许 MonitorSwitch，再退出它，从访达里选中的 MonitorSwitch 打开：现在不是从那里打开的，权限不算它的。";
+            if (shows && !isOwn) after = Texts.Say("Ask.AllowFromFinder");
         }
-        return $"请在 {MachineName} 的“系统设置 › 隐私与安全性 › {(permission == Permission.Screen ? "录屏与系统录音" : "本地网络")}”里{after}"
-            + (shows ? "列表里没有它，就把访达里选中的 MonitorSwitch 拖进去；有它却不起作用，先用“−”删掉再拖。" : "");
+        return Texts.Say("Ask.InSettings", MachineName, permission == Permission.Screen ? Texts.Say("Pane.Screen") : Texts.Say("Pane.Network"), after, shows ? Texts.Say("Ask.DragIn") : Said.Nothing);
     }
 
     private async Task AskPermissionOfAsync(Peer peer, string permission)
     {
-        Status.Text = $"正在请 {peer.Name} 申请{Permission.NameOf(permission)}…";
-        Status.Text = (await AskTabletAsync(peer, TabletAction.Ask, permission)).Problem;
+        Tell(Texts.Say("Ask.Asking", peer.Name, Permission.NameOf(permission)));
+        Tell((await AskTabletAsync(peer, TabletAction.Ask, permission)).Problem);
     }
 
-    private static Button PermissionButton(string permission, string hint, Action ask)
+    private static Said ClickTo(string permission) => Texts.Say(permission == Permission.Remote ? "Permission.Return" : Permission.IsDriver(permission) ? "Permission.Install" : permission == Permission.Size ? "Permission.Set" : "Permission.Request");
+
+    private static Button PermissionButton(string permission, Said hint, Action ask)
     {
         var button = new Button
         {
-            Content = new TextBlock { Text = $"⚠  {Permission.ProblemOf(permission)}，点这里{(permission == Permission.Remote ? "还给本机" : Permission.IsDriver(permission) ? "安装" : permission == Permission.Size ? "设置" : "申请")}", FontSize = 11, TextWrapping = TextWrapping.Wrap },
+            Content = new TextBlock { Text = Texts.Get("Permission.Button", Permission.ProblemOf(permission), ClickTo(permission)), FontSize = 11, TextWrapping = TextWrapping.Wrap },
             Background = Brush("#FBEBD3"), Foreground = Brush("#9A5B13"), HorizontalContentAlignment = HorizontalAlignment.Left,
             Padding = new Thickness(10, 7, 8, 7), Margin = new Thickness(0, 0, 0, 8), ToolTip = hint,
         };
@@ -220,7 +221,7 @@ public partial class MainWindow
             {
                 // The guide says first what it means for the computer.
                 if (permission == Permission.Remote) ShowGuide(settings.PeerId, MachineName);
-                else Status.Text = AskPermission(permission);
+                else Tell(AskPermission(permission));
             }));
     }
 }

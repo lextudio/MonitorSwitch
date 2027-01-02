@@ -3,13 +3,13 @@ using System.Runtime.InteropServices;
 // A separate process owns the recovery timer, so closing the UI does not cancel it.
 if (!OperatingSystem.IsMacOS() || args.Length != 1 || !Guid.TryParse(args[0], out var selected))
 {
-    Write("无法识别要恢复的显示器。");
+    Write("Recovery.UnknownDisplay");
     return 1;
 }
 
 const string cg = "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics";
 var ids = new uint[32];
-if (Native.CGGetActiveDisplayList(32, ids, out uint count) != 0) { Write("无法读取活动显示器。"); return 1; }
+if (Native.CGGetActiveDisplayList(32, ids, out uint count) != 0) { Write("Recovery.NoList"); return 1; }
 uint target = 0;
 bool hasBuiltin = false;
 for (int i = 0; i < count; i++)
@@ -20,12 +20,12 @@ for (int i = 0; i < count; i++)
 }
 if (target == 0 || Native.CGDisplayIsBuiltin(target) != 0 || !hasBuiltin || count < 2)
 {
-    Write("未能安全定位外接显示器和活动的内建屏幕；没有中断信号。");
+    Write("Recovery.NotSafe");
     return 1;
 }
 if (!NativeLibrary.TryLoad(cg, out var library) || !NativeLibrary.TryGetExport(library, "CGSConfigureDisplayEnabled", out var symbol))
 {
-    Write("此 macOS 版本不支持实验性的显示器控制；没有中断信号。");
+    Write("Recovery.NotSupported");
     return 1;
 }
 var setEnabled = Marshal.GetDelegateForFunctionPointer<Native.ConfigureEnabled>(symbol);
@@ -37,9 +37,9 @@ int Configure(bool enabled)
     if (error != 0) { Native.CGCancelDisplayConfiguration(config); return error; }
     return Native.CGCompleteDisplayConfiguration(config, 0); // for this session, never persist
 }
-Write("正在暂时释放显示信号；将尝试在 8 秒后恢复。");
+Write("Recovery.Releasing");
 int disabled = Configure(false);
-if (disabled != 0) { Write($"无法释放显示信号（错误 {disabled}）。"); return 1; }
+if (disabled != 0) { Write($"Recovery.NotReleased\t{disabled}"); return 1; }
 bool restored = false;
 try { await Task.Delay(TimeSpan.FromSeconds(8)); }
 finally
@@ -53,11 +53,12 @@ finally
     }
     restored = error == 0 && Native.CGDisplayIsActive(target) != 0;
     Write(restored
-        ? "macOS 已重新启用显示输出；显示器可能仍显示其他输入。"
-        : $"无法确认显示输出已恢复（错误 {error}）。请重新连接显示器或重启 Mac。");
+        ? "Recovery.Back"
+        : $"Recovery.NotBack\t{error}");
 }
 return restored ? 0 : 1;
 
+// The window has the texts in the language of the user: this tells it only their names, see Languages/Texts.resx, and after a tab what belongs in them.
 static void Write(string message) { try { Console.WriteLine(message); Console.Out.Flush(); } catch (IOException) { } }
 
 internal static class Native

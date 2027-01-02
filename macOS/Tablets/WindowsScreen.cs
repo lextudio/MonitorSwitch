@@ -101,9 +101,9 @@ internal static unsafe class WindowsScreen
     /// <returns>Its name.</returns>
     public static string Attach(TabletPanel panel, int[]? place)
     {
-        string name = Find() ?? throw new InvalidOperationException("没有虚拟显示器驱动。");
+        string name = Find() ?? throw new Failure(Texts.Say("Screen.NoDriver"));
         var modes = Modes(name);
-        if (modes.Count == 0) throw new InvalidOperationException("虚拟显示器驱动没有给出屏幕。请在 Virtual Driver Control 里看它是否在运行。");
+        if (modes.Count == 0) throw new Failure(Texts.Say("Screen.DriverIdle"));
         // Without the exact size the nearest shape, and of those the nearest size: the picture is made smaller or larger then.
         double shape = Math.Log((double)panel.Width / panel.Height);
         var best = modes.OrderBy(mode => mode.Width == panel.Width && mode.Height == panel.Height ? 0 : 1)
@@ -151,7 +151,7 @@ internal static unsafe class WindowsScreen
         const uint keep = 1, later = 0x10000000;
         int result = ChangeDisplaySettingsExW(name, &mode, IntPtr.Zero, keep | later, IntPtr.Zero);
         if (result == 0) result = ChangeDisplaySettingsExW(null, null, IntPtr.Zero, 0, IntPtr.Zero);
-        if (result != 0) throw new InvalidOperationException($"Windows 没有改变虚拟屏幕（{result}）。");
+        if (result != 0) throw new Failure(Texts.Say("Screen.NotChanged", result));
     }
 }
 

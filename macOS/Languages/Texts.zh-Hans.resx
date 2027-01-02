@@ -1,0 +1,277 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Report.Fetching" xml:space="preserve"><value>正在取 {0} 的诊断信息…</value></data>
+  <data name="Report.Fetched" xml:space="preserve"><value>已取到 {0} 的诊断信息。</value></data>
+  <data name="Report.Title" xml:space="preserve"><value>{0} 的诊断信息</value></data>
+  <data name="Report.Note" xml:space="preserve"><value>只能查看。里面没有密钥、序列号和用户名。</value></data>
+  <data name="Report.Copy" xml:space="preserve"><value>复制</value></data>
+  <data name="Display.Refused" xml:space="preserve"><value>显示器没有接受指令。请检查连接和 DDC/CI 设置。</value></data>
+  <data name="Display.NotAccepted" xml:space="preserve"><value>显示器没有接受指令。</value></data>
+  <data name="Display.NoneFound" xml:space="preserve"><value>没有找到能切换的外接显示器。接上并打开它的 DDC/CI 后，会自己出现在这里。</value></data>
+  <data name="Display.InputsReported" xml:space="preserve"><value>接口由显示器报告，可右键填写各接口所连的设备。</value></data>
+  <data name="Display.InputsUsual" xml:space="preserve"><value>{0} 的端口为常见输入代码，请按显示器的实际接口编辑。</value></data>
+  <data name="Switch.Already" xml:space="preserve"><value>{0} 已是当前输入。</value></data>
+  <data name="Switch.NoController" xml:space="preserve"><value>现在没有电脑能控制这台显示器。请在接着它的电脑上打开 MonitorSwitch，并和这台配对。</value></data>
+  <data name="Switch.Switching" xml:space="preserve"><value>正在切换到 {0}…</value></data>
+  <data name="Switch.Asking" xml:space="preserve"><value>正在请 {0} 切换到 {1}…</value></data>
+  <data name="Peer.NoReply" xml:space="preserve"><value>连不上 {0}。</value></data>
+  <data name="Switch.Done" xml:space="preserve"><value>{0} 已切换到 {1}。</value></data>
+  <data name="Switch.NotStayed" xml:space="preserve"><value>显示器没有停在 {0}，现在是 {1}。那个接口可能没有信号。</value></data>
+  <data name="Switch.CannotNow" xml:space="preserve"><value>{0} 现在控制不了这台显示器。</value></data>
+  <data name="Peer.Another" xml:space="preserve"><value>另一台电脑</value></data>
+  <data name="Switch.DoneForPeer" xml:space="preserve"><value>已按 {0} 的请求切换到 {1}。</value></data>
+  <data name="Screen.Extended" xml:space="preserve"><value>扩展屏幕</value></data>
+  <data name="Map.SharedWire" xml:space="preserve"><value>这一段是几台电脑共用的。请点靠近电脑的那一段，或者电脑边上的接口。</value></data>
+  <data name="Map.HintEmpty" xml:space="preserve"><value>这里显示几台电脑共用的屏幕，点一下就能切换。</value></data>
+  <data name="Map.Hint" xml:space="preserve"><value>点电脑，把它连着的屏幕都切给它；点</value></data>
+  <data name="Map.HintMany" xml:space="preserve"><value>接口，只切那一块。指着屏幕或电脑，能看到它的连线。</value></data>
+  <data name="Map.HintFew" xml:space="preserve"><value>连线或接口，只切那一块。</value></data>
+  <data name="Map.HintSingle" xml:space="preserve"><value>右键可以编辑。</value></data>
+  <data name="Map.HintDrag" xml:space="preserve"><value>屏幕可以拖动，右键可以编辑。</value></data>
+  <data name="Map.NoScreens" xml:space="preserve"><value>还没有共用的屏幕</value></data>
+  <data name="Map.WayDisplay" xml:space="preserve"><value>把一台外接显示器同时接到两台电脑（要支持 DDC/CI）</value></data>
+  <data name="Map.WayTablet" xml:space="preserve"><value>或者在 iPad 上打开 OpenDisplay，当作扩展屏幕</value></data>
+  <data name="Map.ConnectTablet" xml:space="preserve"><value>连接 iPad…</value></data>
+  <data name="Map.SwitchedBy" xml:space="preserve"><value> · 由 {0} 切换</value></data>
+  <data name="Map.SwitchedByNone" xml:space="preserve"><value> · 没有能切换它的电脑</value></data>
+  <data name="Map.Tablet" xml:space="preserve"><value>平板</value></data>
+  <data name="Map.NoPicture" xml:space="preserve"><value>没有画面</value></data>
+  <data name="Map.InputUnknown" xml:space="preserve"><value>当前接口未知</value></data>
+  <data name="Map.Moving" xml:space="preserve"><value>正在切到 {0}…</value></data>
+  <data name="Map.AddInput" xml:space="preserve"><value>添加接口…</value></data>
+  <data name="Map.AddInputTip" xml:space="preserve"><value>右键添加接口</value></data>
+  <data name="Map.Disconnect" xml:space="preserve"><value>断开 {0}</value></data>
+  <data name="Map.DisconnectTip" xml:space="preserve"><value>右键断开</value></data>
+  <data name="Map.MoveDown" xml:space="preserve"><value>移到下面</value></data>
+  <data name="Map.MoveUp" xml:space="preserve"><value>移到上面</value></data>
+  <data name="Map.ThisComputer" xml:space="preserve"><value>这台电脑</value></data>
+  <data name="Map.ThisComputerConnect" xml:space="preserve"><value>这台电脑 · 连接 iPad…</value></data>
+  <data name="Map.Online" xml:space="preserve"><value>● 在线</value></data>
+  <data name="Map.TipGuide" xml:space="preserve"><value>把 iPad 接到 {0}</value></data>
+  <data name="Map.TipSwitch" xml:space="preserve"><value>把 {0} 切给 {1}</value></data>
+  <data name="Map.TipNothing" xml:space="preserve"><value>{0} 没有可以切换的屏幕</value></data>
+  <data name="Map.TipUnconnected" xml:space="preserve"><value>{0} 没有接共用的屏幕</value></data>
+  <data name="Map.Report" xml:space="preserve"><value>诊断信息…</value></data>
+  <data name="Wire.Shows" xml:space="preserve"><value>{0} 正在显示 {1}</value></data>
+  <data name="Wire.SetUp" xml:space="preserve"><value>{0} 还没设置好，点这里开始设置，就能用 {1} 当屏幕</value></data>
+  <data name="Wire.Switch" xml:space="preserve"><value>{0} 切到 {1}（{2}）</value></data>
+  <data name="Wire.PairFirst" xml:space="preserve"><value>先和 {0} 配对，才能把 {1} 切给它</value></data>
+  <data name="Map.EditDevice" xml:space="preserve"><value>编辑设备…</value></data>
+  <data name="Map.RemoveInput" xml:space="preserve"><value>删除接口</value></data>
+  <data name="Guide.Title" xml:space="preserve"><value>把 iPad 接到 {0}</value></data>
+  <data name="Button.Close" xml:space="preserve"><value>关闭</value></data>
+  <data name="Button.Done" xml:space="preserve"><value>完成</value></data>
+  <data name="Guide.Offline" xml:space="preserve"><value>{0} 现在不在线</value></data>
+  <data name="Guide.OfflineText" xml:space="preserve"><value>打开它上面的 MonitorSwitch，再回到这里。</value></data>
+  <data name="Guide.Old" xml:space="preserve"><value>{0} 要先更新</value></data>
+  <data name="Guide.OldText" xml:space="preserve"><value>它的 MonitorSwitch 是 {0}，从 1.5.0 起才能在 Windows 上用 iPad 当屏幕。</value></data>
+  <data name="Guide.There" xml:space="preserve"><value>在 {0} 上操作：</value></data>
+  <data name="Guide.Tablet" xml:space="preserve"><value>在 iPad 上打开 OpenDisplay</value></data>
+  <data name="Guide.TabletFound" xml:space="preserve"><value>找到了 {0}。</value></data>
+  <data name="Guide.Network" xml:space="preserve"><value>允许使用本地网络</value></data>
+  <data name="Guide.NetworkText" xml:space="preserve"><value>{0}没有它，{1} 找不到 iPad。</value></data>
+  <data name="Guide.Ask" xml:space="preserve"><value>申请权限</value></data>
+  <data name="Guide.TabletText" xml:space="preserve"><value>在 iPad 的 App Store 里搜索 OpenDisplay，装好后打开它，让它留在屏幕上。iPad 和 {0} 要在同一个网络里。正在找…</value></data>
+  <data name="Guide.Driver10" xml:space="preserve"><value>安装 24.12.24 版的虚拟显示器驱动</value></data>
+  <data name="Guide.Driver10Text" xml:space="preserve"><value>{0}{1} 是 Windows 10。更新的版本在它上面能装上，但不会给出屏幕。
+① 在打开的网页里下载 Signed-Driver-v24.12.24-x64.zip。
+② 装过别的版本的话，先在“设备管理器 › 显示适配器”里卸载 Virtual Display Driver，并勾选删除驱动程序。
+③ 解压，把 MttVDD.inf 所在文件夹里的文件和 vdd_settings.xml 都放进 C:\VirtualDisplayDriver。
+④ 在“设备管理器 › 操作 › 添加过时硬件”里，依次选手动安装、显示适配器、从磁盘安装，再选这个文件夹里的 MttVDD.inf。
+装好后，这里会自己打勾；没有的话，重启一次 {1}。</value></data>
+  <data name="Guide.OpenDownload" xml:space="preserve"><value>打开下载页</value></data>
+  <data name="Guide.Driver" xml:space="preserve"><value>安装虚拟显示器驱动</value></data>
+  <data name="Guide.DriverText" xml:space="preserve"><value>{0}Windows 自己不能多出一块屏幕，要靠 Virtual Display Driver 这个免费的驱动。
+① 在打开的网页里，从 Assets 下载 VirtualDriverControl-…-x64.exe，然后运行它。
+② 点 Download &amp; install。Windows 会问一次是否允许，选“是”。
+装好后，这里会自己打勾。</value></data>
+  <data name="Guide.Installed" xml:space="preserve"><value>已经装好。</value></data>
+  <data name="Guide.CheckLater" xml:space="preserve"><value>找到 iPad 后再检查。</value></data>
+  <data name="Guide.Screen" xml:space="preserve"><value>允许录屏</value></data>
+  <data name="Guide.ScreenText" xml:space="preserve"><value>MonitorSwitch 要把这块扩展屏幕的画面送到 iPad。允许后要重新打开 MonitorSwitch。</value></data>
+  <data name="Guide.Allowed" xml:space="preserve"><value>已经允许。</value></data>
+  <data name="Guide.Remote" xml:space="preserve"><value>把画面从远程桌面还给这台电脑</value></data>
+  <data name="Guide.RemoteText" xml:space="preserve"><value>{0} 正在被远程桌面使用，这时 Windows 不让程序用虚拟屏幕。
+点下面的按钮，再在 {0} 的远程桌面里允许一次。远程桌面会断开，{0} 会保持登录、不锁屏，在它旁边的人都能用它。
+以后再用远程桌面连它，iPad 上的画面会停，要再做一次这一步。</value></data>
+  <data name="Guide.Return" xml:space="preserve"><value>还给本机</value></data>
+  <data name="Guide.Size" xml:space="preserve"><value>让画面铺满 iPad</value></data>
+  <data name="Guide.SizeText" xml:space="preserve"><value>{0}要把 iPad 的尺寸告诉驱动，Windows 会再问一次是否允许。不设也能用，只是画面铺不满。</value></data>
+  <data name="Guide.SetSize" xml:space="preserve"><value>设置尺寸</value></data>
+  <data name="Guide.Move" xml:space="preserve"><value>把画面切过去</value></data>
+  <data name="Guide.Showing" xml:space="preserve"><value>{0} 正在显示 {1}。位置在“{2}”里调整。</value></data>
+  <data name="Pane.DisplaysWindows" xml:space="preserve"><value>设置 › 系统 › 屏幕</value></data>
+  <data name="Pane.DisplaysMac" xml:space="preserve"><value>系统设置 › 显示器</value></data>
+  <data name="Guide.WillBe" xml:space="preserve"><value>iPad 会成为 {0} 的扩展屏幕。</value></data>
+  <data name="Guide.WillLeave" xml:space="preserve"><value>{0} 现在显示 {1}，会切到 {2}。</value></data>
+  <data name="Guide.WillBeNamed" xml:space="preserve"><value>{0} 会成为 {1} 的扩展屏幕。</value></data>
+  <data name="Guide.SwitchNamed" xml:space="preserve"><value>切 {0}</value></data>
+  <data name="Guide.Switch" xml:space="preserve"><value>切过去</value></data>
+  <data name="Guide.Working" xml:space="preserve"><value>请稍等…</value></data>
+  <data name="Device.Unknown" xml:space="preserve"><value>未知设备</value></data>
+  <data name="Edit.AddInput" xml:space="preserve"><value>添加接口</value></data>
+  <data name="Edit.Device" xml:space="preserve"><value>编辑设备</value></data>
+  <data name="Edit.Input" xml:space="preserve"><value>显示器接口</value></data>
+  <data name="Edit.NameLearned" xml:space="preserve"><value>设备名称（空着就用学到的 {0}）</value></data>
+  <data name="Edit.Name" xml:space="preserve"><value>设备名称（空着会自动学习）</value></data>
+  <data name="Edit.System" xml:space="preserve"><value>系统</value></data>
+  <data name="Edit.Add" xml:space="preserve"><value>添加</value></data>
+  <data name="Edit.Save" xml:space="preserve"><value>保存</value></data>
+  <data name="Edit.BadCode" xml:space="preserve"><value>请选择一个接口，或输入 1 到 255 的代码。</value></data>
+  <data name="Edit.Exists" xml:space="preserve"><value>{0} 已经在图上了。</value></data>
+  <data name="Peer.NoDiscovery" xml:space="preserve"><value>无法使用局域网发现：{0}</value></data>
+  <data name="Update.Fetching" xml:space="preserve"><value>正在从 {0} 取新版 {1}…</value></data>
+  <data name="Update.Later" xml:space="preserve"><value>暂时取不到 {0} 的新版，稍后再试：{1}</value></data>
+  <data name="Update.Received" xml:space="preserve"><value>已收到新版 {0}，马上重启。</value></data>
+  <data name="Update.Failed" xml:space="preserve"><value>更新到 {0} 失败，已恢复原版：{1}</value></data>
+  <data name="Pair.Done" xml:space="preserve"><value>已与 {0} 互相配对。</value></data>
+  <data name="Pair.Title" xml:space="preserve"><value>与 {0} 配对</value></data>
+  <data name="Pair.PairedNote" xml:space="preserve"><value>已互相配对。两台可以互相请对方切换显示器；任何一台有新版，另一台都会自动更新并重启。取消后，这台不再接收 {0} 的请求和更新。</value></data>
+  <data name="Pair.Remove" xml:space="preserve"><value>取消配对</value></data>
+  <data name="Pair.Note" xml:space="preserve"><value>只要在其中一台输入另一台的配对码，两台就互相配对，它们各自配对过的电脑也会自动加入。以后它们可以互相请对方切换显示器；任何一台有新版，其他的都会自动更新并重启。</value></data>
+  <data name="Pair.TypeTheirs" xml:space="preserve"><value>输入 {0} 的配对码（在那台的列表里点击 {1} 就能看到）</value></data>
+  <data name="Pair.TypeOurs" xml:space="preserve"><value>或者在 {0} 上输入这台的配对码</value></data>
+  <data name="Pair.Pair" xml:space="preserve"><value>配对</value></data>
+  <data name="Pair.TwelveDigits" xml:space="preserve"><value>配对码是 12 位数字。</value></data>
+  <data name="Pair.Pairing" xml:space="preserve"><value>正在配对…</value></data>
+  <data name="Pair.Wrong" xml:space="preserve"><value>配对码不对。请对照 {0} 窗口里现在显示的数字。</value></data>
+  <data name="Pair.Blocked" xml:space="preserve"><value>连不上 {0}，可能被防火墙挡住了。请改为在 {0} 上输入这台的配对码。</value></data>
+  <data name="Peer.FindOn" xml:space="preserve"><value>局域网发现：开</value></data>
+  <data name="Peer.FindOff" xml:space="preserve"><value>局域网发现：关</value></data>
+  <data name="Peer.Paired" xml:space="preserve"><value>已配对</value></data>
+  <data name="Peer.Unpaired" xml:space="preserve"><value>未配对</value></data>
+  <data name="Peer.Shares" xml:space="preserve"><value>和这台电脑共用显示器。</value></data>
+  <data name="Peer.SharesNone" xml:space="preserve"><value>没有和这台电脑共用的显示器。</value></data>
+  <data name="Peer.ClickToManage" xml:space="preserve"><value>点击管理配对</value></data>
+  <data name="Peer.AsksThere" xml:space="preserve"><value>{0} 会在它自己的屏幕上申请，要在那边允许。</value></data>
+  <data name="Update.PairFirst" xml:space="preserve"><value>↑  新版 {0}，配对后更新</value></data>
+  <data name="Update.PairFirstTip" xml:space="preserve"><value>{0} 已在用 {1}，这里是 {2}</value></data>
+  <data name="Peer.NoneYet" xml:space="preserve"><value>在其他电脑上打开 MonitorSwitch，就会出现在这里。</value></data>
+  <data name="Peer.Off" xml:space="preserve"><value>已关闭</value></data>
+  <data name="Permission.InRemoteDesktop" xml:space="preserve"><value>正在被远程桌面使用</value></data>
+  <data name="Permission.Lacks" xml:space="preserve"><value>缺{0}</value></data>
+  <data name="Permission.Screen" xml:space="preserve"><value>录屏权限</value></data>
+  <data name="Permission.Driver" xml:space="preserve"><value>虚拟显示器驱动</value></data>
+  <data name="Permission.Driver10" xml:space="preserve"><value>能在 Windows 10 上用的虚拟显示器驱动</value></data>
+  <data name="Permission.Size" xml:space="preserve"><value>这块平板的屏幕尺寸</value></data>
+  <data name="Permission.Remote" xml:space="preserve"><value>把画面还给本机</value></data>
+  <data name="Permission.Network" xml:space="preserve"><value>本地网络权限</value></data>
+  <data name="Permission.ScreenHint" xml:space="preserve"><value>没有它，画面送不到平板。</value></data>
+  <data name="Permission.DriverHint" xml:space="preserve"><value>没有它，Windows 没有可以送到平板的屏幕。</value></data>
+  <data name="Permission.Driver10Hint" xml:space="preserve"><value>新版驱动在 Windows 10 上能装上，但不会给出屏幕，要用 24.12.24 版。</value></data>
+  <data name="Permission.RemoteHint" xml:space="preserve"><value>在远程桌面里，Windows 不让程序用虚拟屏幕。</value></data>
+  <data name="Permission.SizeHint" xml:space="preserve"><value>没有它，画面不能铺满平板，也不够清楚。</value></data>
+  <data name="Permission.NetworkHint" xml:space="preserve"><value>没有它，找不到平板和其他电脑。</value></data>
+  <data name="Ask.Driver10" xml:space="preserve"><value>{0} 的浏览器已打开 24.12.24 版的下载页。点 {0} 连到 iPad 的虚线，向导里有安装步骤。</value></data>
+  <data name="Ask.Driver" xml:space="preserve"><value>{0} 的浏览器已打开下载页：下载 VirtualDriverControl 并运行，点 Download &amp; install，Windows 会请你确认一次。装好后这里会自己发现。</value></data>
+  <data name="Ask.Remote" xml:space="preserve"><value>请在 {0} 的远程桌面里允许 MonitorSwitch 用管理员身份做这一步。远程桌面随后会断开，这是正常的。</value></data>
+  <data name="Ask.Size" xml:space="preserve"><value>请在 {0} 上允许 MonitorSwitch 用管理员身份改一次驱动的设置。虚拟屏幕会重新启动，平板的画面会断几秒。</value></data>
+  <data name="Remote.Returned" xml:space="preserve"><value>画面已还给这台电脑。</value></data>
+  <data name="Remote.NotReturned" xml:space="preserve"><value>没有把画面还给这台电脑，远程桌面还在用它。</value></data>
+  <data name="Size.NotSet" xml:space="preserve"><value>没有改成虚拟屏幕的尺寸。</value></data>
+  <data name="Size.Set" xml:space="preserve"><value>虚拟屏幕的尺寸已设好。</value></data>
+  <data name="Ask.AllowAndRestart" xml:space="preserve"><value>允许 MonitorSwitch，然后重新打开它。</value></data>
+  <data name="Ask.Allow" xml:space="preserve"><value>允许 MonitorSwitch。</value></data>
+  <data name="Ask.HasScreen" xml:space="preserve"><value>已经有录屏权限了。</value></data>
+  <data name="Ask.AllowFromFinder" xml:space="preserve"><value>允许 MonitorSwitch，再退出它，从访达里选中的 MonitorSwitch 打开：现在不是从那里打开的，权限不算它的。</value></data>
+  <data name="Ask.InSettings" xml:space="preserve"><value>请在 {0} 的“系统设置 › 隐私与安全性 › {1}”里{2}{3}</value></data>
+  <data name="Pane.Screen" xml:space="preserve"><value>录屏与系统录音</value></data>
+  <data name="Pane.Network" xml:space="preserve"><value>本地网络</value></data>
+  <data name="Ask.DragIn" xml:space="preserve"><value>列表里没有它，就把访达里选中的 MonitorSwitch 拖进去；有它却不起作用，先用“−”删掉再拖。</value></data>
+  <data name="Ask.Asking" xml:space="preserve"><value>正在请 {0} 申请{1}…</value></data>
+  <data name="Permission.Button" xml:space="preserve"><value>⚠  {0}，点这里{1}</value></data>
+  <data name="Tablet.NotSwitched" xml:space="preserve"><value>{0} 没有切到 {1}</value></data>
+  <data name="Tablet.Already" xml:space="preserve"><value>{0} 已经在显示 {1}。</value></data>
+  <data name="Tablet.Switching" xml:space="preserve"><value>正在把 {0} 切到 {1}…</value></data>
+  <data name="Tablet.Switched" xml:space="preserve"><value>{0} 已切到 {1}。</value></data>
+  <data name="Tablet.Disconnected" xml:space="preserve"><value>{0} 已断开。</value></data>
+  <data name="Peer.DiscoveryIsOff" xml:space="preserve"><value>局域网发现已关闭。</value></data>
+  <data name="Peer.Restarting" xml:space="preserve"><value>{0} 正在重启，请稍后再试。</value></data>
+  <data name="Permission.NotLacking" xml:space="preserve"><value>{0} 不缺这个权限。</value></data>
+  <data name="Peer.Busy" xml:space="preserve"><value>{0} 正忙，请稍后再试。</value></data>
+  <data name="Tablet.NotFound" xml:space="preserve"><value>{0} 找不到这块平板。</value></data>
+  <data name="Tablet.Lacks" xml:space="preserve"><value>{0} {1}，画面送不到平板。{2}</value></data>
+  <data name="Tablet.ReturnFirst" xml:space="preserve"><value>点它和平板之间的虚线，按步骤把画面还给它。</value></data>
+  <data name="Tablet.CannotReach" xml:space="preserve"><value>{0} 连不上 {1}。</value></data>
+  <data name="Tablet.NotInUse" xml:space="preserve"><value>{0} 没有在用这块平板。</value></data>
+  <data name="Tablet.NotGiven" xml:space="preserve"><value>{0} 没能移交，仍在显示 {1}。</value></data>
+  <data name="Peer.TooOld" xml:space="preserve"><value>{0} 的 MonitorSwitch 版本太旧。</value></data>
+  <data name="Tablet.Reconnecting" xml:space="preserve"><value>{0}正在重新连接…</value></data>
+  <data name="Tablet.Connecting" xml:space="preserve"><value>正在连接 {0}…</value></data>
+  <data name="Tablet.ShowsOther" xml:space="preserve"><value>{0} 正在显示 {1}。在 {1} 上断开，或在平板上选择这台电脑。</value></data>
+  <data name="Tablet.Reserved" xml:space="preserve"><value>{0} 把位置留给了另一台现在不在的电脑。打开那台电脑上的 MonitorSwitch，或者摇一摇平板打开 OpenDisplay 的设置，在 Playback 里点 {1} 旁边的 Grant。</value></data>
+  <data name="Tablet.Starting" xml:space="preserve"><value>正在建立扩展屏幕…</value></data>
+  <data name="Tablet.InUse" xml:space="preserve"><value>{0} 是这台电脑的扩展屏幕，位置在“{1}”里调整。</value></data>
+  <data name="Tablet.CanBe" xml:space="preserve"><value>{0} 可以当作这台电脑的扩展屏幕。</value></data>
+  <data name="Update.Done" xml:space="preserve"><value>已更新到 {0}。</value></data>
+  <data name="Recovery.Question" xml:space="preserve"><value>将暂时停止此 Mac 向这台显示器输出视频，并在约 8 秒后尝试恢复。显示器会自动选择输入，无法保证选择目标设备。必须保持 MacBook 内建屏幕开启。
+
+如果恢复失败，可能需要重新连接显示器或重启。继续吗？</value></data>
+  <data name="Recovery.Title" xml:space="preserve"><value>实验性自动切换</value></data>
+  <data name="Recovery.NoHelper" xml:space="preserve"><value>找不到信号恢复程序，请重新构建应用。</value></data>
+  <data name="Recovery.NoRuntime" xml:space="preserve"><value>找不到 .NET 运行时，无法启动恢复程序。</value></data>
+  <data name="Recovery.NotStarted" xml:space="preserve"><value>恢复程序无法启动：{0}</value></data>
+  <data name="Settings.NotSaved" xml:space="preserve"><value>无法保存设置：{0}</value></data>
+  <data name="Input.Code" xml:space="preserve"><value>输入 {0}</value></data>
+  <data name="Display.Unnamed" xml:space="preserve"><value>显示器</value></data>
+  <data name="Display.Numbered" xml:space="preserve"><value>外接显示器 {0}</value></data>
+  <data name="M1ddc.OnlyMac" xml:space="preserve"><value>此版本需要 macOS 和 m1ddc。</value></data>
+  <data name="M1ddc.Missing" xml:space="preserve"><value>找不到 m1ddc。请先运行 brew install m1ddc。</value></data>
+  <data name="M1ddc.Timeout" xml:space="preserve"><value>m1ddc 响应超时。请检查显示器连接和 DDC/CI 设置。</value></data>
+  <data name="M1ddc.Failed" xml:space="preserve"><value>m1ddc 失败：{0}</value></data>
+  <data name="Peer.NotTrusted" xml:space="preserve"><value>没有得到可信的回答。</value></data>
+  <data name="Update.BadSignature" xml:space="preserve"><value>签名不对，没有更新。</value></data>
+  <data name="Update.BadName" xml:space="preserve"><value>更新包里的文件名不对，没有更新。</value></data>
+  <data name="Update.TooLarge" xml:space="preserve"><value>更新包里的文件太大，没有更新。</value></data>
+  <data name="Update.Damaged" xml:space="preserve"><value>{0} 传输出错，没有更新。</value></data>
+  <data name="Update.BadVersion" xml:space="preserve"><value>更新包的版本号不对，没有更新。</value></data>
+  <data name="Update.NotStarted" xml:space="preserve"><value>新版没能启动</value></data>
+  <data name="Peer.BadData" xml:space="preserve"><value>数据格式不对。</value></data>
+  <data name="Mac.NoClass" xml:space="preserve"><value>这个 macOS 没有 {0}。</value></data>
+  <data name="Tablet.NoRecording" xml:space="preserve"><value>没有录屏权限。请在“系统设置 › 隐私与安全性 › 屏幕与系统音频录制”里允许 MonitorSwitch，然后重新打开它。</value></data>
+  <data name="Encoder.NotStarted" xml:space="preserve"><value>视频编码器没有启动（{0}）。</value></data>
+  <data name="Screen.NotListed" xml:space="preserve"><value>macOS 没有列出新建的虚拟屏幕。</value></data>
+  <data name="Tablet.BadData" xml:space="preserve"><value>平板发来的数据看不懂。</value></data>
+  <data name="Tablet.Ended" xml:space="preserve"><value>平板结束了连接。</value></data>
+  <data name="Tablet.OpenIt" xml:space="preserve"><value>连不上 {0}。请在平板上打开 OpenDisplay。</value></data>
+  <data name="Tablet.Lost" xml:space="preserve"><value>和 {0} 的连接断了。</value></data>
+  <data name="Screen.NotMade" xml:space="preserve"><value>macOS 没有建立虚拟屏幕。</value></data>
+  <data name="Screen.BadSize" xml:space="preserve"><value>macOS 不接受这个虚拟屏幕的大小。</value></data>
+  <data name="Encoder.None" xml:space="preserve"><value>这台电脑没有硬件 H.264 编码器。</value></data>
+  <data name="Encoder.Code" xml:space="preserve"><value>（{0:X8}）</value></data>
+  <data name="Encoder.AllRefuse" xml:space="preserve"><value>{0} 个 H.264 编码器都不接受虚拟屏幕的画面{1}。</value></data>
+  <data name="Screen.NoPicture" xml:space="preserve"><value>Windows 没有给出虚拟屏幕的画面：{0}</value></data>
+  <data name="Screen.Stopped" xml:space="preserve"><value>扩展屏幕停止了：{0}</value></data>
+  <data name="Screen.NotEnabled" xml:space="preserve"><value>Windows 还没有启用虚拟屏幕。</value></data>
+  <data name="Screen.NoDriver" xml:space="preserve"><value>没有虚拟显示器驱动。</value></data>
+  <data name="Screen.DriverIdle" xml:space="preserve"><value>虚拟显示器驱动没有给出屏幕。请在 Virtual Driver Control 里看它是否在运行。</value></data>
+  <data name="Screen.NotChanged" xml:space="preserve"><value>Windows 没有改变虚拟屏幕（{0}）。</value></data>
+  <data name="Window.Title" xml:space="preserve"><value>你的空间</value></data>
+  <data name="Window.Computers" xml:space="preserve"><value>局域网里的电脑</value></data>
+  <data name="Window.Refresh" xml:space="preserve"><value>↻  刷新显示器</value></data>
+  <data name="Window.Looking" xml:space="preserve"><value>正在查找显示器…</value></data>
+  <data name="Window.Language" xml:space="preserve"><value>语言</value></data>
+  <data name="Window.SystemLanguage" xml:space="preserve"><value>跟随系统</value></data>
+  <data name="List.Separator" xml:space="preserve"><value>、</value></data>
+  <data name="Device.OfType" xml:space="preserve"><value>{0} 设备</value></data>
+  <data name="Device.Automatic" xml:space="preserve"><value>自动</value></data>
+  <data name="Device.Console" xml:space="preserve"><value>游戏机</value></data>
+  <data name="Device.Other" xml:space="preserve"><value>其他</value></data>
+  <data name="Display.UnknownMaker" xml:space="preserve"><value>未知厂商</value></data>
+  <data name="Permission.Return" xml:space="preserve"><value>还给本机</value></data>
+  <data name="Permission.Install" xml:space="preserve"><value>安装</value></data>
+  <data name="Permission.Set" xml:space="preserve"><value>设置</value></data>
+  <data name="Permission.Request" xml:space="preserve"><value>申请</value></data>
+  <data name="Recovery.UnknownDisplay" xml:space="preserve"><value>无法识别要恢复的显示器。</value></data>
+  <data name="Recovery.NoList" xml:space="preserve"><value>无法读取活动显示器。</value></data>
+  <data name="Recovery.NotSafe" xml:space="preserve"><value>未能安全定位外接显示器和活动的内建屏幕；没有中断信号。</value></data>
+  <data name="Recovery.NotSupported" xml:space="preserve"><value>此 macOS 版本不支持实验性的显示器控制；没有中断信号。</value></data>
+  <data name="Recovery.Releasing" xml:space="preserve"><value>正在暂时释放显示信号；将尝试在 8 秒后恢复。</value></data>
+  <data name="Recovery.NotReleased" xml:space="preserve"><value>无法释放显示信号（错误 {0}）。</value></data>
+  <data name="Recovery.Back" xml:space="preserve"><value>macOS 已重新启用显示输出；显示器可能仍显示其他输入。</value></data>
+  <data name="Recovery.NotBack" xml:space="preserve"><value>无法确认显示输出已恢复（错误 {0}）。请重新连接显示器或重启 Mac。</value></data>
+</root>

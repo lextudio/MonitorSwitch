@@ -37,7 +37,7 @@ public partial class MainWindow
             catch (Exception ex) when (ex is SocketException or CryptographicException or FormatException)
             {
                 StopPeers();
-                Status.Text = $"无法使用局域网发现：{ex.Message}";
+                Tell(Texts.Say("Peer.NoDiscovery", Said.Of(ex)));
             }
             // The id and the key have to stay the same from now on.
             Save();
@@ -82,7 +82,7 @@ public partial class MainWindow
         if (peers == null) return;
         int before = displays.Count;
         SyncDisplays();
-        if (displays.Count != before && !busy) Status.Text = DisplayStatus();
+        if (displays.Count != before && !busy) Tell(DisplayStatus());
         if (LearnFromPeers()) { Save(); peers.Update(); }
         Render();
         LookForUpdates();
@@ -156,11 +156,11 @@ public partial class MainWindow
             tried[peer.Id] = DateTime.UtcNow;
             try
             {
-                if (newer) Status.Text = $"正在从 {peer.Name} 取新版 {peer.AppVersion}…";
+                if (newer) Tell(Texts.Say("Update.Fetching", peer.Name, peer.AppVersion));
                 await (newer ? update.FetchAsync(peer) : update.OfferAsync(peer));
             }
-            catch (InvalidDataException ex) { Status.Text = ex.Message; }
-            catch (Exception ex) when (newer) { Status.Text = $"暂时取不到 {peer.Name} 的新版，稍后再试：{ex.Message}"; }
+            catch (Failure ex) { Tell(Said.Of(ex)); }
+            catch (Exception ex) when (newer) { Tell(Texts.Say("Update.Later", peer.Name, Said.Of(ex))); }
             catch (Exception) { /* A computer that is not paired, or cannot be reached. */ }
             if (peers == null || update == null || installing) return;
         }
@@ -170,7 +170,7 @@ public partial class MainWindow
     {
         if (installing) return;
         installing = true;
-        Status.Text = $"已收到新版 {version}，马上重启。";
+        Tell(Texts.Say("Update.Received", version));
         // Never in the middle of something the user is doing.
         while (busy || OwnedWindows.Count > 0)
         {
@@ -191,12 +191,12 @@ public partial class MainWindow
                 return;
             }
         }
-        catch (Exception ex) { Status.Text = $"更新到 {version} 失败，已恢复原版：{ex.Message}"; }
+        catch (Exception ex) { Tell(Texts.Say("Update.Failed", version, Said.Of(ex))); }
         // The same update would fail again, so this program goes on without asking for it until the next start.
         string message = Status.Text;
         StartPeers();
         if (tablet != null && settings.TabletInUse == tablet.Id) UseTablet(tablet);
-        Status.Text = message;
+        Tell(message);
     }
 
     private void Update_Click(object sender, RoutedEventArgs e)
@@ -211,7 +211,7 @@ public partial class MainWindow
         settings.Unpaired.Remove(id);
         TrustChanged();
         if (pairDialog?.Tag as string == id) pairDialog.Close();
-        Status.Text = $"已与 {peers?.Peers.FirstOrDefault(peer => peer.Id == id)?.Name ?? "另一台电脑"} 互相配对。";
+        Tell(Texts.Say("Pair.Done", peers?.Peers.FirstOrDefault(peer => peer.Id == id)?.Name ?? Texts.Get("Peer.Another")));
     }
 
     // Whom a paired computer trusts, this one trusts too. A key that is known already is never replaced.
@@ -242,35 +242,35 @@ public partial class MainWindow
     {
         if (update == null) return;
         bool isPaired = IsPaired(peer);
-        var (dialog, panel) = NewDialog(isPaired ? peer.Name : $"与 {peer.Name} 配对");
+        var (dialog, panel) = NewDialog(isPaired ? peer.Name : Texts.Get("Pair.Title", peer.Name));
         if (isPaired)
         {
-            panel.Children.Add(Note($"已互相配对。两台可以互相请对方切换显示器；任何一台有新版，另一台都会自动更新并重启。取消后，这台不再接收 {peer.Name} 的请求和更新。"));
-            AddDialogButtons(dialog, panel, "取消配对", () => { settings.Trusted.Remove(peer.Id); settings.Unpaired.Add(peer.Id); TrustChanged(); return true; });
+            panel.Children.Add(Note(Texts.Get("Pair.PairedNote", peer.Name)));
+            AddDialogButtons(dialog, panel, Texts.Get("Pair.Remove"), () => { settings.Trusted.Remove(peer.Id); settings.Unpaired.Add(peer.Id); TrustChanged(); return true; });
             dialog.ShowDialog();
             return;
         }
-        panel.Children.Add(Note("只要在其中一台输入另一台的配对码，两台就互相配对，它们各自配对过的电脑也会自动加入。以后它们可以互相请对方切换显示器；任何一台有新版，其他的都会自动更新并重启。"));
-        panel.Children.Add(Caption($"输入 {peer.Name} 的配对码（在那台的列表里点击 {MachineName} 就能看到）"));
+        panel.Children.Add(Note(Texts.Get("Pair.Note")));
+        panel.Children.Add(Caption(Texts.Get("Pair.TypeTheirs", peer.Name, MachineName)));
         var code = Box("");
         panel.Children.Add(code);
-        panel.Children.Add(Caption($"或者在 {peer.Name} 上输入这台的配对码"));
+        panel.Children.Add(Caption(Texts.Get("Pair.TypeOurs", peer.Name)));
         string own = update.PairingCode;
         panel.Children.Add(new TextBlock { Text = $"{own[..4]} {own[4..8]} {own[8..]}", FontSize = 22, FontWeight = FontWeights.SemiBold, Foreground = Brush("#315C9F"), Margin = new Thickness(0, 0, 0, 4) });
         var error = Note("");
         error.Foreground = Brush("#B4483C");
         panel.Children.Add(error);
-        AddDialogButtons(dialog, panel, "配对", async () =>
+        AddDialogButtons(dialog, panel, Texts.Get("Pair.Pair"), async () =>
         {
             string typed = new(code.Text.Where(char.IsAsciiDigit).ToArray());
-            if (typed.Length != 12) { error.Text = "配对码是 12 位数字。"; return false; }
-            error.Text = "正在配对…";
+            if (typed.Length != 12) { error.Text = Texts.Get("Pair.TwelveDigits"); return false; }
+            error.Text = Texts.Get("Pair.Pairing");
             try
             {
                 if (update != null && await update.PairAsync(peer, typed)) return true;
-                error.Text = $"配对码不对。请对照 {peer.Name} 窗口里现在显示的数字。";
+                error.Text = Texts.Get("Pair.Wrong", peer.Name);
             }
-            catch (Exception) { error.Text = $"连不上 {peer.Name}，可能被防火墙挡住了。请改为在 {peer.Name} 上输入这台的配对码。"; }
+            catch (Exception) { error.Text = Texts.Get("Pair.Blocked", peer.Name); }
             return false;
         });
         (dialog.Tag, pairDialog) = (peer.Id, dialog);
@@ -281,7 +281,7 @@ public partial class MainWindow
     private void RenderPeers()
     {
         RenderPermissions();
-        PeersButton.Content = peers != null ? "局域网发现：开" : "局域网发现：关";
+        PeersButton.Content = peers != null ? Texts.Get("Peer.FindOn") : Texts.Get("Peer.FindOff");
         PeerList.Children.Clear();
         var online = peers?.Peers.Where(peer => peer.Online).ToList() ?? new List<Peer>();
         foreach (var peer in online)
@@ -292,14 +292,14 @@ public partial class MainWindow
             name.Children.Add(new System.Windows.Shapes.Ellipse { Width = 7, Height = 7, Fill = Brush("#4FAE74"), Margin = new Thickness(0, 1, 8, 0), VerticalAlignment = VerticalAlignment.Center });
             name.Children.Add(new TextBlock { Text = peer.Name, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Brush("#4E5665"), TextTrimming = TextTrimming.CharacterEllipsis });
             text.Children.Add(name);
-            text.Children.Add(new TextBlock { Text = $"{peer.System} · {peer.AppVersion} · {(IsPaired(peer) ? "已配对" : "未配对")}", Foreground = Brush("#8C94A3"), FontSize = 11, Margin = new Thickness(15, 2, 0, 0) });
+            text.Children.Add(new TextBlock { Text = $"{DeviceType.NameOf(peer.System)} · {peer.AppVersion} · {(IsPaired(peer) ? Texts.Get("Peer.Paired") : Texts.Get("Peer.Unpaired"))}", Foreground = Brush("#8C94A3"), FontSize = 11, Margin = new Thickness(15, 2, 0, 0) });
             var button = new Button { Content = text, Padding = new Thickness(11, 7, 8, 8), Margin = new Thickness(0, 0, 0, 2), Background = System.Windows.Media.Brushes.Transparent, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                ToolTip = (shares ? "和这台电脑共用显示器。" : "没有和这台电脑共用的显示器。") + "点击管理配对" };
+                ToolTip = (shares ? Texts.Get("Peer.Shares") : Texts.Get("Peer.SharesNone")) + Texts.Get("Peer.ClickToManage") };
             button.Click += (_, _) => Pair(peer);
             PeerList.Children.Add(button);
             if (IsPaired(peer))
                 foreach (string permission in peer.Missing)
-                    PeerList.Children.Add(PermissionButton(permission, $"{peer.Name} 会在它自己的屏幕上申请，要在那边允许。", async () =>
+                    PeerList.Children.Add(PermissionButton(permission, Texts.Get("Peer.AsksThere", peer.Name), async () =>
                     {
                         if (permission == Permission.Remote) ShowGuide(peer.Id, peer.Name);
                         else await AskPermissionOfAsync(peer, permission);
@@ -310,10 +310,10 @@ public partial class MainWindow
         UpdateButton.Tag = newest;
         if (newest != null)
         {
-            UpdateButton.Content = $"↑  新版 {newest.AppVersion}，配对后更新";
-            UpdateButton.ToolTip = $"{newest.Name} 已在用 {newest.AppVersion}，这里是 {PeerUpdate.ThisVersion}";
+            UpdateButton.Content = Texts.Get("Update.PairFirst", newest.AppVersion);
+            UpdateButton.ToolTip = Texts.Get("Update.PairFirstTip", newest.Name, newest.AppVersion, PeerUpdate.ThisVersion);
         }
         if (online.Count == 0)
-            PeerList.Children.Add(new TextBlock { Text = peers != null ? "在其他电脑上打开 MonitorSwitch，就会出现在这里。" : "已关闭", TextWrapping = TextWrapping.Wrap, Foreground = Brush("#8C94A3"), FontSize = 12, Margin = new Thickness(11, 0, 8, 0) });
+            PeerList.Children.Add(new TextBlock { Text = peers != null ? Texts.Get("Peer.NoneYet") : Texts.Get("Peer.Off"), TextWrapping = TextWrapping.Wrap, Foreground = Brush("#8C94A3"), FontSize = 12, Margin = new Thickness(11, 0, 8, 0) });
     }
 }

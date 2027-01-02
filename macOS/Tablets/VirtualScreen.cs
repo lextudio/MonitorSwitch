@@ -40,12 +40,12 @@ internal sealed unsafe class VirtualScreen : IDisposable
             Apple.Call(plan, "setProductID:", (IntPtr)0x5442);
             Apple.Call(plan, "setSerialNum:", (IntPtr)serial);
             display = Apple.Call(Apple.Call(Apple.Class("CGVirtualDisplay"), "alloc"), "initWithDescriptor:", plan);
-            if (display == IntPtr.Zero) throw new InvalidOperationException("macOS 没有建立虚拟屏幕。");
+            if (display == IntPtr.Zero) throw new Failure(Texts.Say("Screen.NotMade"));
             mode = Apple.Call(Apple.Call(Apple.Class("CGVirtualDisplayMode"), "alloc"), "initWithWidth:height:refreshRate:", (nuint)this.width, (nuint)this.height, 60.0);
             settings = Apple.New("CGVirtualDisplaySettings");
             Apple.Call(settings, "setHiDPI:", scale > 1 ? 1 : 0);
             Apple.Call(settings, "setModes:", Apple.Call(Apple.Class("NSArray"), "arrayWithObject:", mode));
-            if ((byte)Apple.Call(display, "applySettings:", settings) == 0) throw new InvalidOperationException("macOS 不接受这个虚拟屏幕的大小。");
+            if ((byte)Apple.Call(display, "applySettings:", settings) == 0) throw new Failure(Texts.Say("Screen.BadSize"));
             Id = (uint)Apple.Call(display, "displayID");
         }
         catch { Dispose(); throw; }

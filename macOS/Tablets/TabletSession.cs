@@ -28,7 +28,7 @@ internal sealed class TabletSession
     private static readonly TimeSpan Beat = TimeSpan.FromSeconds(2), Silence = TimeSpan.FromSeconds(6), GiveUp = TimeSpan.FromSeconds(15);
 
     /// <summary>Makes a screen with the given panel and sends it through the link; the last argument is called when that ends by itself.</summary>
-    public delegate Task<ITabletPicture> PictureMaker(Tablet tablet, TabletPanel panel, TabletLink link, Action<string> failed);
+    public delegate Task<ITabletPicture> PictureMaker(Tablet tablet, TabletPanel panel, TabletLink link, Action<Said> failed);
 
     private readonly string ownId, ownName;
     private readonly PictureMaker make;
@@ -45,7 +45,7 @@ internal sealed class TabletSession
     public Tablet Tablet { get; }
     public TabletState State { get; private set; } = TabletState.Connecting;
     /// <summary>Why it ended or is not shown; empty when all is well.</summary>
-    public string Problem { get; private set; } = "";
+    public Said Problem { get; private set; } = Said.Nothing;
     /// <summary>It ended because the tablet was gone or slept, so another one can go on later.</summary>
     public bool IsLost { get; private set; }
     /// <summary>The id of the computer the tablet shows, as far as known.</summary>
@@ -89,16 +89,18 @@ internal sealed class TabletSession
         return holder == to;
     }
 
-    private void Become(TabletState state, string problem = "")
+    private void Become(TabletState state) => Become(state, Said.Nothing);
+
+    private void Become(TabletState state, Said problem)
     {
-        if ((State, Problem) == (state, problem)) return;
+        if (State == state && Problem.Equals(problem)) return;
         (State, Problem) = (state, problem);
         changed();
     }
 
     private async Task RunAsync()
     {
-        string problem = "";
+        Said problem = Said.Nothing;
         long lost = Environment.TickCount64;
         while (!stop.IsCancellationRequested)
         {
@@ -117,20 +119,20 @@ internal sealed class TabletSession
                     if (panel != null) lost = Environment.TickCount64;
                     await link.CloseAsync();
                 }
-                problem = "平板结束了连接。";
+                problem = Texts.Say("Tablet.Ended");
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested) { break; }
             catch (Exception exception) when (IsLoss(exception))
             {
-                problem = panel == null ? $"连不上 {Tablet.Name}。请在平板上打开 OpenDisplay。" : $"和 {Tablet.Name} 的连接断了。";
+                problem = panel == null ? Texts.Say("Tablet.OpenIt", Tablet.Name) : Texts.Say("Tablet.Lost", Tablet.Name);
             }
-            catch (Exception exception) { (problem, final) = (exception.Message, true); }
+            catch (Exception exception) { (problem, final) = (Said.Of(exception), true); }
             if (final || Environment.TickCount64 - lost > GiveUp.TotalMilliseconds) { IsLost = !failed; break; }
             panel = null;
             Become(TabletState.Connecting, problem);
             try { await Task.Delay(1000, stop.Token); } catch (OperationCanceledException) { break; }
         }
-        Become(TabletState.Ended, stop.IsCancellationRequested ? "" : problem);
+        Become(TabletState.Ended, stop.IsCancellationRequested ? Said.Nothing : problem);
     }
 
     private static bool IsLoss(Exception exception) => exception is IOException or SocketException or OperationCanceledException or ObjectDisposedException;

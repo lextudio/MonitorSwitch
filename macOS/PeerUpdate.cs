@@ -40,7 +40,7 @@ internal sealed class Identity
 
 /// <param name="Sent">The display has got the command.</param>
 /// <param name="Problem">What went wrong, for the user; empty when the display shows the input.</param>
-internal sealed record SwitchResult(bool Sent, string Problem);
+internal sealed record SwitchResult(bool Sent, Said Problem);
 
 /// <summary>
 /// Hands the program from one computer to another. The sender signs a list of its files with their hashes; the receiver checks it
@@ -54,8 +54,9 @@ internal sealed class PeerUpdate : IDisposable
     private const string MacStarter = "MonitorSwitch.app";
     private sealed record PairProof(string PublicKey, string Proof);
     private sealed record Friends(string App, string For, Dictionary<string, string> Trusted);
-    private sealed record SwitchRequest(string App, string For, string Nonce, string Key, string Serial, int Input);
-    private sealed record TabletRequest(string App, string For, string Nonce, string Action, string Tablet, string To);
+    // The language is the one of who asks, for the answer. It is missing before 1.6.0.
+    private sealed record SwitchRequest(string App, string For, string Nonce, string Key, string Serial, int Input, string? Language = null);
+    private sealed record TabletRequest(string App, string For, string Nonce, string Action, string Tablet, string To, string? Language = null);
     private sealed record SwitchAnswer(string App, string For, string Nonce, bool Sent, string Problem);
     private sealed record Manifest(string App, string Version, Dictionary<string, string> Files);
 
@@ -182,12 +183,12 @@ internal sealed class PeerUpdate : IDisposable
 
     /// <summary>Asks a paired computer to switch a display. Fails when it cannot be reached or does not prove who it is.</summary>
     public Task<SwitchResult> SwitchAsync(Peer peer, string key, string serial, int input)
-        => AskAsync(peer, "switch", SwitchApp, nonce => JsonSerializer.SerializeToUtf8Bytes(new SwitchRequest(SwitchApp, peer.Id, nonce, key, serial, input)));
+        => AskAsync(peer, "switch", SwitchApp, nonce => JsonSerializer.SerializeToUtf8Bytes(new SwitchRequest(SwitchApp, peer.Id, nonce, key, serial, input, Texts.Language)));
 
     /// <summary>Asks a paired computer to do something with a tablet, see <see cref="TabletAction"/>. Fails like <see cref="SwitchAsync"/>.</summary>
     /// <param name="to">The id of the computer that gets it, for <see cref="TabletAction.Give"/>.</param>
     public Task<SwitchResult> TabletAsync(Peer peer, string action, string tablet, string to = "")
-        => AskAsync(peer, "tablet", TabletApp, nonce => JsonSerializer.SerializeToUtf8Bytes(new TabletRequest(TabletApp, peer.Id, nonce, action, tablet, to)));
+        => AskAsync(peer, "tablet", TabletApp, nonce => JsonSerializer.SerializeToUtf8Bytes(new TabletRequest(TabletApp, peer.Id, nonce, action, tablet, to, Texts.Language)));
 
     private async Task<SwitchResult> AskAsync(Peer peer, string role, string app, Func<string, byte[]> say)
     {
@@ -203,18 +204,18 @@ internal sealed class PeerUpdate : IDisposable
             if (trusted().GetValueOrDefault(peer.Id) is not { } other || !Identity.Verify(other, data, signature)) return;
             if (JsonSerializer.Deserialize<SwitchAnswer>(data) is { Problem: not null } answer && answer.App == app && answer.For == id && answer.Nonce == nonce) result = new SwitchResult(answer.Sent, answer.Problem);
         });
-        return result ?? throw new InvalidDataException("没有得到可信的回答。");
+        return result ?? throw new Failure(Texts.Say("Peer.NotTrusted"));
     }
 
     private Task AcceptSwitchAsync(Stream stream, string from) => AnswerAsync(stream, from, SwitchApp, (data, nonce) =>
         JsonSerializer.Deserialize<SwitchRequest>(data) is { App: SwitchApp, Key.Length: > 0, Serial: not null, Input: > 0 and < 256 } request && request.For == id && request.Nonce == nonce
-            ? switchInput(from, request.Key, request.Serial, request.Input) : null);
+            ? (switchInput(from, request.Key, request.Serial, request.Input), request.Language) : null);
 
     private Task AcceptTabletAsync(Stream stream, string from) => AnswerAsync(stream, from, TabletApp, (data, nonce) =>
         JsonSerializer.Deserialize<TabletRequest>(data) is { App: TabletApp, Action: not null, Tablet.Length: > 0, To: not null } request && request.For == id && request.Nonce == nonce
-            ? tablet(from, request.Action, request.Tablet, request.To) : null);
+            ? (tablet(from, request.Action, request.Tablet, request.To), request.Language) : null);
 
-    private async Task AnswerAsync(Stream stream, string from, string app, Func<byte[], string, Task<SwitchResult>?> act)
+    private async Task AnswerAsync(Stream stream, string from, string app, Func<byte[], string, (Task<SwitchResult> Result, string? Language)?> act)
     {
         if (trusted().GetValueOrDefault(from) is not { } key) return;
         // Signed for this computer and with its own number, so a recorded request is worth nothing.
@@ -222,8 +223,8 @@ internal sealed class PeerUpdate : IDisposable
         await WriteFrameAsync(stream, Encoding.ASCII.GetBytes(nonce));
         byte[] data = await ReadFrameAsync(stream), signature = await ReadFrameAsync(stream);
         if (!Identity.Verify(key, data, signature) || act(data, nonce) is not { } acting) return;
-        var result = await acting;
-        byte[] answer = JsonSerializer.SerializeToUtf8Bytes(new SwitchAnswer(app, from, nonce, result.Sent, result.Problem));
+        var result = await acting.Result;
+        byte[] answer = JsonSerializer.SerializeToUtf8Bytes(new SwitchAnswer(app, from, nonce, result.Sent, result.Problem.In(Texts.CultureOf(acting.Language) ?? Texts.Culture)));
         await WriteFrameAsync(stream, answer);
         await WriteFrameAsync(stream, identity.Sign(answer));
     }
@@ -320,10 +321,10 @@ internal sealed class PeerUpdate : IDisposable
         try
         {
             byte[] data = await ReadFrameAsync(stream), signature = await ReadFrameAsync(stream);
-            if (!Identity.Verify(key, data, signature)) throw new InvalidDataException("签名不对，没有更新。");
+            if (!Identity.Verify(key, data, signature)) throw new Failure(Texts.Say("Update.BadSignature"));
             var manifest = JsonSerializer.Deserialize<Manifest>(data);
             if (manifest is not { App: "MonitorSwitch", Files: not null } || !Version.TryParse(manifest.Version, out var version) || version <= ThisVersion) return;
-            if (manifest.Files.Keys.Any(name => !IsSafe(name))) throw new InvalidDataException("更新包里的文件名不对，没有更新。");
+            if (manifest.Files.Keys.Any(name => !IsSafe(name))) throw new Failure(Texts.Say("Update.BadName"));
 
             var own = await Task.Run(() => Hashes(Folder));
             var needed = manifest.Files.Where(file => IsProgramFile(file.Key) && (!own.TryGetValue(file.Key, out string? hash) || hash != file.Value)).Select(file => file.Key).ToList();
@@ -337,7 +338,7 @@ internal sealed class PeerUpdate : IDisposable
                 string path = Path.Combine(target, name);
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 long left = BinaryPrimitives.ReadInt64BigEndian(await ReadAsync(stream, 8));
-                if (left is < 0 or > MaxFile) throw new InvalidDataException("更新包里的文件太大，没有更新。");
+                if (left is < 0 or > MaxFile) throw new Failure(Texts.Say("Update.TooLarge"));
                 using (var file = File.Create(path))
                     while (left > 0)
                     {
@@ -345,11 +346,11 @@ internal sealed class PeerUpdate : IDisposable
                         await file.WriteAsync(part, stop.Token);
                         left -= part.Length;
                     }
-                if (Hash(path) != manifest.Files[name]) throw new InvalidDataException($"{name} 传输出错，没有更新。");
+                if (Hash(path) != manifest.Files[name]) throw new Failure(Texts.Say("Update.Damaged", name));
             }
             // Otherwise this program would ask for the same update for ever.
             string program = Path.Combine(target, Program);
-            if (!File.Exists(program) || Normal(AssemblyName.GetAssemblyName(program).Version!) != version) throw new InvalidDataException("更新包的版本号不对，没有更新。");
+            if (!File.Exists(program) || Normal(AssemblyName.GetAssemblyName(program).Version!) != version) throw new Failure(Texts.Say("Update.BadVersion"));
             received(target, version);
         }
         finally { receiving.Release(); }
@@ -401,7 +402,7 @@ internal sealed class PeerUpdate : IDisposable
                 await Task.Delay(500);
             }
             if (!started.HasExited) { started.Kill(true); await started.WaitForExitAsync(); }
-            throw new InvalidOperationException("新版没能启动");
+            throw new Failure(Texts.Say("Update.NotStarted"));
         }
         catch (Exception)
         {
@@ -481,7 +482,7 @@ internal sealed class PeerUpdate : IDisposable
     private async Task<byte[]> ReadFrameAsync(Stream stream)
     {
         int length = BinaryPrimitives.ReadInt32BigEndian(await ReadAsync(stream, 4));
-        return length is >= 0 and <= MaxFrame ? await ReadAsync(stream, length) : throw new InvalidDataException("数据格式不对。");
+        return length is >= 0 and <= MaxFrame ? await ReadAsync(stream, length) : throw new Failure(Texts.Say("Peer.BadData"));
     }
 
     private async Task<byte[]> ReadAsync(Stream stream, int length)

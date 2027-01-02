@@ -14,13 +14,13 @@ internal sealed class WindowsPicture : ITabletPicture
     private readonly TabletLink link;
     private readonly string screen;
     private readonly Action<int[]> left;
-    private readonly Action<string> failed;
+    private readonly Action<Said> failed;
     private readonly TaskCompletionSource begun = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Thread thread;
     private volatile bool stopped, whole = true;
     private int underway;
 
-    private WindowsPicture(TabletPanel panel, TabletLink link, string screen, Action<int[]> left, Action<string> failed)
+    private WindowsPicture(TabletPanel panel, TabletLink link, string screen, Action<int[]> left, Action<Said> failed)
     {
         (this.panel, this.link, this.screen, this.left, this.failed) = (panel, link, screen, left, failed);
         thread = new Thread(Run) { IsBackground = true, Name = "Tablet picture" };
@@ -28,7 +28,7 @@ internal sealed class WindowsPicture : ITabletPicture
 
     /// <param name="place">Where the screen was on the desktop.</param>
     /// <param name="left">Gets the place when the screen goes away, on any thread.</param>
-    public static async Task<ITabletPicture> StartAsync(TabletPanel panel, TabletLink link, int[]? place, Action<int[]> left, Action<string> failed)
+    public static async Task<ITabletPicture> StartAsync(TabletPanel panel, TabletLink link, int[]? place, Action<int[]> left, Action<Said> failed)
     {
         string screen = await Task.Run(() => WindowsScreen.Attach(panel, place));
         Trace.WriteLine($"MonitorSwitch tablet: {screen} is on the desktop for {panel.Width}x{panel.Height}");
@@ -69,10 +69,10 @@ internal sealed class WindowsPicture : ITabletPicture
             catch (Exception exception) when (exception is SharpGenException or InvalidOperationException or System.Runtime.InteropServices.COMException)
             {
                 Trace.WriteLine("MonitorSwitch tablet: " + exception.Message);
-                if (!begun.Task.IsCompleted && Environment.TickCount64 - since > 8000) { begun.TrySetException(new InvalidOperationException(exception is InvalidOperationException ? exception.Message : $"Windows 没有给出虚拟屏幕的画面：{exception.Message}")); return; }
+                if (!begun.Task.IsCompleted && Environment.TickCount64 - since > 8000) { begun.TrySetException(new Failure(exception is InvalidOperationException ? Said.Of(exception) : Texts.Say("Screen.NoPicture", exception.Message))); return; }
                 Thread.Sleep(300);
             }
-            catch (Exception exception) { if (!begun.TrySetException(exception)) failed("扩展屏幕停止了：" + exception.Message); return; }
+            catch (Exception exception) { if (!begun.TrySetException(exception)) failed(Texts.Say("Screen.Stopped", Said.Of(exception))); return; }
         }
         begun.TrySetCanceled();
     }
@@ -198,7 +198,7 @@ internal sealed class WindowsPicture : ITabletPicture
                     if (output!.Description.DeviceName.TrimEnd('\0') == screen) return (adapter, Keep(output.QueryInterface<IDXGIOutput1>()));
                 }
             }
-            throw new InvalidOperationException("Windows 还没有启用虚拟屏幕。");
+            throw new Failure(Texts.Say("Screen.NotEnabled"));
         }
 
         // The whole screen in the middle of the tablet, without changing its shape.

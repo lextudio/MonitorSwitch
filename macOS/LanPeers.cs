@@ -176,7 +176,7 @@ internal sealed class LanPeers : IDisposable
         return message with
         {
             Name = name,
-            System = message.System is "Windows" or "macOS" or "Linux" ? message.System : "未知",
+            System = message.System is "Windows" or "macOS" or "Linux" ? message.System : DeviceType.Unknown,
             AppVersion = Version.TryParse(message.AppVersion, out var version) ? version.ToString() : "0.0",
             Form = message.Form is DeviceArt.Laptop or DeviceArt.Mini or DeviceArt.Tower or DeviceArt.AllInOne ? message.Form : "",
             Displays = message.Displays.Where(display => display is { Key.Length: > 0, Input: > 0 and < 256 }).Take(MaxDisplays)

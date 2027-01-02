@@ -14,7 +14,7 @@ internal static class DisplayService
     public static string ThisForm { get; private set; } = OperatingSystem.IsWindows() ? WindowsDisplay.FormOfThisComputer() : "";
 
     /// <summary>Why the last list of a Mac is empty, as far as known.</summary>
-    public static string? Problem { get; private set; }
+    public static Said? Problem { get; private set; }
 
     // Talking DDC/CI takes up to some seconds, so it never runs on the UI thread.
     public static Task<List<DisplayInfo>> ListAsync() => TestDisplay.File != null ? Task.FromResult(TestDisplay.List()) : OperatingSystem.IsWindows() ? Task.Run(ListWindows) : ListMacAsync();
@@ -46,7 +46,7 @@ internal static class DisplayService
         else if (!OperatingSystem.IsWindows())
             await M1Ddc.RunAsync("display", display.Selector, "set", "input", input.ToString());
         else if (!await Task.Run(() => Ddc.SetInput(display.Selector, (uint)input)))
-            throw new InvalidOperationException("显示器没有接受指令。请检查连接和 DDC/CI 设置。");
+            throw new Failure(Texts.Say("Display.Refused"));
     }
 
     [SupportedOSPlatform("windows")]
@@ -80,7 +80,7 @@ internal static class DisplayService
     private static string Manufacturer(string id)
     {
         string[] parts = id.Split('#');
-        return parts.Length > 1 && parts[1].Length >= 3 ? parts[1][..3] : "未知厂商";
+        return parts.Length > 1 && parts[1].Length >= 3 ? parts[1][..3] : "";
     }
 
     // "Model Name: Mac mini"; the model number of a new Mac does not say what it is.
@@ -102,7 +102,7 @@ internal static class DisplayService
         List<DisplayInfo> found;
         Problem = null;
         try { found = DisplayInfo.Parse(await M1Ddc.RunAsync("display", "list", "detailed")); }
-        catch (Exception e) { Problem = e.Message; return new List<DisplayInfo>(); }
+        catch (Exception e) { Problem = Said.Of(e); return new List<DisplayInfo>(); }
         var identifications = MacEdid.Connected();
         foreach (var display in found)
         {

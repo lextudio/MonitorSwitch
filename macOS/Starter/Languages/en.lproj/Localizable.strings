@@ -1,0 +1,3 @@
+"NoPlace" = "Could not put the program files into your Library folder. Check the free disk space and the permissions.";
+"NoProgram" = "MonitorSwitch.Mac.dll is missing. Keep MonitorSwitch.app in one folder with the other files.";
+"NoRuntime" = "This needs the .NET 10 Runtime. Install it from dotnet.microsoft.com, then open MonitorSwitch again.";

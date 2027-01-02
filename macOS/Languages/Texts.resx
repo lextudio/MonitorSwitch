@@ -1,0 +1,277 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Report.Fetching" xml:space="preserve"><value>Getting the diagnostic report of {0}…</value></data>
+  <data name="Report.Fetched" xml:space="preserve"><value>Got the diagnostic report of {0}.</value></data>
+  <data name="Report.Title" xml:space="preserve"><value>Diagnostic report of {0}</value></data>
+  <data name="Report.Note" xml:space="preserve"><value>Only to look at. It has no keys, serial numbers or user names in it.</value></data>
+  <data name="Report.Copy" xml:space="preserve"><value>Copy</value></data>
+  <data name="Display.Refused" xml:space="preserve"><value>The display did not accept the command. Check its cable and its DDC/CI setting.</value></data>
+  <data name="Display.NotAccepted" xml:space="preserve"><value>The display did not accept the command.</value></data>
+  <data name="Display.NoneFound" xml:space="preserve"><value>No external display found that can be switched. It appears here by itself once it is connected and its DDC/CI is on.</value></data>
+  <data name="Display.InputsReported" xml:space="preserve"><value>The display has reported its inputs. Right-click one to enter the device on it.</value></data>
+  <data name="Display.InputsUsual" xml:space="preserve"><value>The inputs of {0} are only the usual ones. Edit them to match the display.</value></data>
+  <data name="Switch.Already" xml:space="preserve"><value>{0} is the current input already.</value></data>
+  <data name="Switch.NoController" xml:space="preserve"><value>No computer can control this display now. Open MonitorSwitch on a computer connected to it, and pair it with this one.</value></data>
+  <data name="Switch.Switching" xml:space="preserve"><value>Switching to {0}…</value></data>
+  <data name="Switch.Asking" xml:space="preserve"><value>Asking {0} to switch to {1}…</value></data>
+  <data name="Peer.NoReply" xml:space="preserve"><value>Cannot reach {0}.</value></data>
+  <data name="Switch.Done" xml:space="preserve"><value>{0} has switched to {1}.</value></data>
+  <data name="Switch.NotStayed" xml:space="preserve"><value>The display did not stay on {0}. It is on {1} now. That input may have no signal.</value></data>
+  <data name="Switch.CannotNow" xml:space="preserve"><value>{0} cannot control this display now.</value></data>
+  <data name="Peer.Another" xml:space="preserve"><value>another computer</value></data>
+  <data name="Switch.DoneForPeer" xml:space="preserve"><value>Switched to {1}, as {0} asked.</value></data>
+  <data name="Screen.Extended" xml:space="preserve"><value>Extra screen</value></data>
+  <data name="Map.SharedWire" xml:space="preserve"><value>Several computers share this part. Click the part next to a computer, or the label at its edge.</value></data>
+  <data name="Map.HintEmpty" xml:space="preserve"><value>The screens your computers share appear here. One click switches them.</value></data>
+  <data name="Map.Hint" xml:space="preserve"><value>Click a computer to give it all its screens; click </value></data>
+  <data name="Map.HintMany" xml:space="preserve"><value>a label to switch only that one. Point at a screen or a computer to see its wires. </value></data>
+  <data name="Map.HintFew" xml:space="preserve"><value>a wire or a label to switch only that one. </value></data>
+  <data name="Map.HintSingle" xml:space="preserve"><value>Right-click to edit.</value></data>
+  <data name="Map.HintDrag" xml:space="preserve"><value>Drag the screens to move them, right-click to edit.</value></data>
+  <data name="Map.NoScreens" xml:space="preserve"><value>No shared screens yet</value></data>
+  <data name="Map.WayDisplay" xml:space="preserve"><value>Connect one external display to two computers (it needs DDC/CI)</value></data>
+  <data name="Map.WayTablet" xml:space="preserve"><value>Or open OpenDisplay on an iPad and use it as an extra screen</value></data>
+  <data name="Map.ConnectTablet" xml:space="preserve"><value>Connect an iPad…</value></data>
+  <data name="Map.SwitchedBy" xml:space="preserve"><value> · switched by {0}</value></data>
+  <data name="Map.SwitchedByNone" xml:space="preserve"><value> · no computer can switch it</value></data>
+  <data name="Map.Tablet" xml:space="preserve"><value>Tablet</value></data>
+  <data name="Map.NoPicture" xml:space="preserve"><value>No picture</value></data>
+  <data name="Map.InputUnknown" xml:space="preserve"><value>Input not known</value></data>
+  <data name="Map.Moving" xml:space="preserve"><value>Switching to {0}…</value></data>
+  <data name="Map.AddInput" xml:space="preserve"><value>Add an input…</value></data>
+  <data name="Map.AddInputTip" xml:space="preserve"><value>Right-click to add an input</value></data>
+  <data name="Map.Disconnect" xml:space="preserve"><value>Disconnect {0}</value></data>
+  <data name="Map.DisconnectTip" xml:space="preserve"><value>Right-click to disconnect</value></data>
+  <data name="Map.MoveDown" xml:space="preserve"><value>Move below</value></data>
+  <data name="Map.MoveUp" xml:space="preserve"><value>Move above</value></data>
+  <data name="Map.ThisComputer" xml:space="preserve"><value>This computer</value></data>
+  <data name="Map.ThisComputerConnect" xml:space="preserve"><value>This computer · Connect an iPad…</value></data>
+  <data name="Map.Online" xml:space="preserve"><value>● Online</value></data>
+  <data name="Map.TipGuide" xml:space="preserve"><value>Connect an iPad to {0}</value></data>
+  <data name="Map.TipSwitch" xml:space="preserve"><value>Give {0} to {1}</value></data>
+  <data name="Map.TipNothing" xml:space="preserve"><value>{0} has no screen to switch</value></data>
+  <data name="Map.TipUnconnected" xml:space="preserve"><value>{0} has no shared screen</value></data>
+  <data name="Map.Report" xml:space="preserve"><value>Diagnostic report…</value></data>
+  <data name="Wire.Shows" xml:space="preserve"><value>{0} is showing {1}</value></data>
+  <data name="Wire.SetUp" xml:space="preserve"><value>{0} is not set up yet. Click here to set it up and use {1} as its screen</value></data>
+  <data name="Wire.Switch" xml:space="preserve"><value>Switch {0} to {1} ({2})</value></data>
+  <data name="Wire.PairFirst" xml:space="preserve"><value>Pair with {0} first, then you can give {1} to it</value></data>
+  <data name="Map.EditDevice" xml:space="preserve"><value>Edit the device…</value></data>
+  <data name="Map.RemoveInput" xml:space="preserve"><value>Remove the input</value></data>
+  <data name="Guide.Title" xml:space="preserve"><value>Connect an iPad to {0}</value></data>
+  <data name="Button.Close" xml:space="preserve"><value>Close</value></data>
+  <data name="Button.Done" xml:space="preserve"><value>Done</value></data>
+  <data name="Guide.Offline" xml:space="preserve"><value>{0} is not online now</value></data>
+  <data name="Guide.OfflineText" xml:space="preserve"><value>Open MonitorSwitch on it, then come back here.</value></data>
+  <data name="Guide.Old" xml:space="preserve"><value>{0} needs an update first</value></data>
+  <data name="Guide.OldText" xml:space="preserve"><value>Its MonitorSwitch is {0}. Windows can use an iPad as a screen since 1.5.0.</value></data>
+  <data name="Guide.There" xml:space="preserve"><value>Do this on {0}. </value></data>
+  <data name="Guide.Tablet" xml:space="preserve"><value>Open OpenDisplay on the iPad</value></data>
+  <data name="Guide.TabletFound" xml:space="preserve"><value>Found {0}.</value></data>
+  <data name="Guide.Network" xml:space="preserve"><value>Allow the local network</value></data>
+  <data name="Guide.NetworkText" xml:space="preserve"><value>{0}Without it {1} cannot find the iPad.</value></data>
+  <data name="Guide.Ask" xml:space="preserve"><value>Request permission</value></data>
+  <data name="Guide.TabletText" xml:space="preserve"><value>Search for OpenDisplay in the App Store of the iPad, install it, open it, and leave it on the screen. The iPad and {0} must be in the same network. Looking for it…</value></data>
+  <data name="Guide.Driver10" xml:space="preserve"><value>Install version 24.12.24 of the virtual display driver</value></data>
+  <data name="Guide.Driver10Text" xml:space="preserve"><value>{0}{1} has Windows 10. Newer versions can be installed on it, but give no screen.
+① Download Signed-Driver-v24.12.24-x64.zip from the page that opens.
+② If another version is installed, first uninstall Virtual Display Driver in Device Manager › Display adapters, and tick the box that deletes the driver.
+③ Unzip it, and put the files of the folder with MttVDD.inf and vdd_settings.xml into C:\VirtualDisplayDriver.
+④ In Device Manager › Action › Add legacy hardware, choose to install it manually, then Display adapters, Have Disk, and MttVDD.inf in that folder.
+This step is ticked by itself after that. If not, restart {1} once.</value></data>
+  <data name="Guide.OpenDownload" xml:space="preserve"><value>Open the download page</value></data>
+  <data name="Guide.Driver" xml:space="preserve"><value>Install the virtual display driver</value></data>
+  <data name="Guide.DriverText" xml:space="preserve"><value>{0}Windows cannot add a screen by itself. The free Virtual Display Driver does it.
+① Download VirtualDriverControl-…-x64.exe from Assets on the page that opens, and run it.
+② Click Download &amp; install. Windows asks once whether to allow it: choose Yes.
+This step is ticked by itself after that.</value></data>
+  <data name="Guide.Installed" xml:space="preserve"><value>It is installed.</value></data>
+  <data name="Guide.CheckLater" xml:space="preserve"><value>Checked once the iPad is found.</value></data>
+  <data name="Guide.Screen" xml:space="preserve"><value>Allow screen recording</value></data>
+  <data name="Guide.ScreenText" xml:space="preserve"><value>MonitorSwitch has to send the picture of the extra screen to the iPad. Open MonitorSwitch again after you allow it.</value></data>
+  <data name="Guide.Allowed" xml:space="preserve"><value>It is allowed.</value></data>
+  <data name="Guide.Remote" xml:space="preserve"><value>Give the screen back from Remote Desktop to this computer</value></data>
+  <data name="Guide.RemoteText" xml:space="preserve"><value>{0} is in use through Remote Desktop, and Windows keeps programs away from virtual screens meanwhile.
+Click the button below, then allow it once in the remote desktop of {0}. The remote desktop ends, and {0} stays signed in and unlocked: anyone next to it can use it.
+If you use Remote Desktop on it again, the picture on the iPad stops, and this step is needed again.</value></data>
+  <data name="Guide.Return" xml:space="preserve"><value>Give it back</value></data>
+  <data name="Guide.Size" xml:space="preserve"><value>Fill the whole iPad</value></data>
+  <data name="Guide.SizeText" xml:space="preserve"><value>{0}The driver has to know the size of the iPad. Windows asks once more whether to allow it. It works without this too, but does not fill the iPad.</value></data>
+  <data name="Guide.SetSize" xml:space="preserve"><value>Set the size</value></data>
+  <data name="Guide.Move" xml:space="preserve"><value>Switch the iPad to it</value></data>
+  <data name="Guide.Showing" xml:space="preserve"><value>{0} is showing {1}. Arrange it in {2}.</value></data>
+  <data name="Pane.DisplaysWindows" xml:space="preserve"><value>Settings › System › Display</value></data>
+  <data name="Pane.DisplaysMac" xml:space="preserve"><value>System Settings › Displays</value></data>
+  <data name="Guide.WillBe" xml:space="preserve"><value>The iPad becomes an extra screen of {0}.</value></data>
+  <data name="Guide.WillLeave" xml:space="preserve"><value>{0} is showing {1} now, and switches to {2}.</value></data>
+  <data name="Guide.WillBeNamed" xml:space="preserve"><value>{0} becomes an extra screen of {1}.</value></data>
+  <data name="Guide.SwitchNamed" xml:space="preserve"><value>Switch {0}</value></data>
+  <data name="Guide.Switch" xml:space="preserve"><value>Switch</value></data>
+  <data name="Guide.Working" xml:space="preserve"><value>One moment…</value></data>
+  <data name="Device.Unknown" xml:space="preserve"><value>Unknown device</value></data>
+  <data name="Edit.AddInput" xml:space="preserve"><value>Add an input</value></data>
+  <data name="Edit.Device" xml:space="preserve"><value>Edit the device</value></data>
+  <data name="Edit.Input" xml:space="preserve"><value>Input of the display</value></data>
+  <data name="Edit.NameLearned" xml:space="preserve"><value>Name of the device (empty: {0}, as learned)</value></data>
+  <data name="Edit.Name" xml:space="preserve"><value>Name of the device (empty: learned by itself)</value></data>
+  <data name="Edit.System" xml:space="preserve"><value>System</value></data>
+  <data name="Edit.Add" xml:space="preserve"><value>Add</value></data>
+  <data name="Edit.Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Edit.BadCode" xml:space="preserve"><value>Choose an input, or type a code from 1 to 255.</value></data>
+  <data name="Edit.Exists" xml:space="preserve"><value>{0} is in the picture already.</value></data>
+  <data name="Peer.NoDiscovery" xml:space="preserve"><value>Cannot look for computers in the network: {0}</value></data>
+  <data name="Update.Fetching" xml:space="preserve"><value>Getting the new version {1} from {0}…</value></data>
+  <data name="Update.Later" xml:space="preserve"><value>Could not get the new version from {0}, trying again later: {1}</value></data>
+  <data name="Update.Received" xml:space="preserve"><value>Version {0} has arrived, restarting now.</value></data>
+  <data name="Update.Failed" xml:space="preserve"><value>The update to {0} failed, the version before is back: {1}</value></data>
+  <data name="Pair.Done" xml:space="preserve"><value>Paired with {0}.</value></data>
+  <data name="Pair.Title" xml:space="preserve"><value>Pair with {0}</value></data>
+  <data name="Pair.PairedNote" xml:space="preserve"><value>Both are paired. They can ask each other to switch displays, and when one gets a new version, the other updates itself and restarts. After you unpair, this computer takes no more requests or updates from {0}.</value></data>
+  <data name="Pair.Remove" xml:space="preserve"><value>Unpair</value></data>
+  <data name="Pair.Note" xml:space="preserve"><value>Type the pairing code of one computer on the other, and both are paired, together with the computers they are paired with already. They can then ask each other to switch displays, and when one gets a new version, the others update themselves and restart.</value></data>
+  <data name="Pair.TypeTheirs" xml:space="preserve"><value>Type the pairing code of {0} (click {1} in the list there to see it)</value></data>
+  <data name="Pair.TypeOurs" xml:space="preserve"><value>Or type the code of this computer on {0}</value></data>
+  <data name="Pair.Pair" xml:space="preserve"><value>Pair</value></data>
+  <data name="Pair.TwelveDigits" xml:space="preserve"><value>The pairing code has 12 digits.</value></data>
+  <data name="Pair.Pairing" xml:space="preserve"><value>Pairing…</value></data>
+  <data name="Pair.Wrong" xml:space="preserve"><value>The pairing code is wrong. Compare it with the number the window of {0} shows now.</value></data>
+  <data name="Pair.Blocked" xml:space="preserve"><value>Cannot reach {0}. A firewall may be in the way. Type the code of this computer on {0} instead.</value></data>
+  <data name="Peer.FindOn" xml:space="preserve"><value>Find computers: on</value></data>
+  <data name="Peer.FindOff" xml:space="preserve"><value>Find computers: off</value></data>
+  <data name="Peer.Paired" xml:space="preserve"><value>paired</value></data>
+  <data name="Peer.Unpaired" xml:space="preserve"><value>not paired</value></data>
+  <data name="Peer.Shares" xml:space="preserve"><value>Shares a display with this computer. </value></data>
+  <data name="Peer.SharesNone" xml:space="preserve"><value>Shares no display with this computer. </value></data>
+  <data name="Peer.ClickToManage" xml:space="preserve"><value>Click to manage the pairing</value></data>
+  <data name="Peer.AsksThere" xml:space="preserve"><value>{0} asks on its own screen. Allow it there.</value></data>
+  <data name="Update.PairFirst" xml:space="preserve"><value>↑  Version {0}: pair to update</value></data>
+  <data name="Update.PairFirstTip" xml:space="preserve"><value>{0} uses {1} already, this is {2}</value></data>
+  <data name="Peer.NoneYet" xml:space="preserve"><value>Open MonitorSwitch on your other computers, and they appear here.</value></data>
+  <data name="Peer.Off" xml:space="preserve"><value>Turned off</value></data>
+  <data name="Permission.InRemoteDesktop" xml:space="preserve"><value>In use through Remote Desktop</value></data>
+  <data name="Permission.Lacks" xml:space="preserve"><value>Missing {0}</value></data>
+  <data name="Permission.Screen" xml:space="preserve"><value>screen recording permission</value></data>
+  <data name="Permission.Driver" xml:space="preserve"><value>virtual display driver</value></data>
+  <data name="Permission.Driver10" xml:space="preserve"><value>virtual display driver that works on Windows 10</value></data>
+  <data name="Permission.Size" xml:space="preserve"><value>screen size of this tablet</value></data>
+  <data name="Permission.Remote" xml:space="preserve"><value>screen of this computer</value></data>
+  <data name="Permission.Network" xml:space="preserve"><value>local network permission</value></data>
+  <data name="Permission.ScreenHint" xml:space="preserve"><value>Without it no picture can get to the tablet.</value></data>
+  <data name="Permission.DriverHint" xml:space="preserve"><value>Without it Windows has no screen to show on the tablet.</value></data>
+  <data name="Permission.Driver10Hint" xml:space="preserve"><value>The newer driver can be installed on Windows 10 but gives no screen there. It takes version 24.12.24.</value></data>
+  <data name="Permission.RemoteHint" xml:space="preserve"><value>In a remote desktop Windows keeps programs away from virtual screens.</value></data>
+  <data name="Permission.SizeHint" xml:space="preserve"><value>Without it the picture does not fill the tablet and is less sharp.</value></data>
+  <data name="Permission.NetworkHint" xml:space="preserve"><value>Without it neither tablets nor other computers can be found.</value></data>
+  <data name="Ask.Driver10" xml:space="preserve"><value>The browser of {0} shows the download page of version 24.12.24. Click the dashed line from {0} to the iPad for a guide with the steps.</value></data>
+  <data name="Ask.Driver" xml:space="preserve"><value>The browser of {0} shows the download page: download VirtualDriverControl, run it, and click Download &amp; install. Windows asks you once to confirm. This window notices by itself when it is installed.</value></data>
+  <data name="Ask.Remote" xml:space="preserve"><value>In the remote desktop of {0}, allow MonitorSwitch to do this as administrator. The remote desktop then ends, as it should.</value></data>
+  <data name="Ask.Size" xml:space="preserve"><value>On {0}, allow MonitorSwitch to change the settings of the driver once as administrator. The virtual screen restarts, and the tablet has no picture for a few seconds.</value></data>
+  <data name="Remote.Returned" xml:space="preserve"><value>This computer has its screen back.</value></data>
+  <data name="Remote.NotReturned" xml:space="preserve"><value>This computer did not get its screen back. Remote Desktop still uses it.</value></data>
+  <data name="Size.NotSet" xml:space="preserve"><value>The size of the virtual screen was not changed.</value></data>
+  <data name="Size.Set" xml:space="preserve"><value>The size of the virtual screen is set.</value></data>
+  <data name="Ask.AllowAndRestart" xml:space="preserve"><value>allow MonitorSwitch, then open it again.</value></data>
+  <data name="Ask.Allow" xml:space="preserve"><value>allow MonitorSwitch.</value></data>
+  <data name="Ask.HasScreen" xml:space="preserve"><value>Screen recording is allowed already.</value></data>
+  <data name="Ask.AllowFromFinder" xml:space="preserve"><value>allow MonitorSwitch, quit it, and open the MonitorSwitch that Finder has selected. It was opened in another way now, so the permission would not count for it.</value></data>
+  <data name="Ask.InSettings" xml:space="preserve"><value>On {0}, in System Settings › Privacy &amp; Security › {1}, {2}{3}</value></data>
+  <data name="Pane.Screen" xml:space="preserve"><value>Screen &amp; System Audio Recording</value></data>
+  <data name="Pane.Network" xml:space="preserve"><value>Local Network</value></data>
+  <data name="Ask.DragIn" xml:space="preserve"><value> If it is not in the list, drag the MonitorSwitch that Finder has selected into it. If it is there without effect, remove it with “−” first.</value></data>
+  <data name="Ask.Asking" xml:space="preserve"><value>Asking {0} for this: {1}…</value></data>
+  <data name="Permission.Button" xml:space="preserve"><value>⚠  {0}. Click to {1}.</value></data>
+  <data name="Tablet.NotSwitched" xml:space="preserve"><value>{0} did not switch to {1}</value></data>
+  <data name="Tablet.Already" xml:space="preserve"><value>{0} is showing {1} already.</value></data>
+  <data name="Tablet.Switching" xml:space="preserve"><value>Switching {0} to {1}…</value></data>
+  <data name="Tablet.Switched" xml:space="preserve"><value>{0} is showing {1} now.</value></data>
+  <data name="Tablet.Disconnected" xml:space="preserve"><value>{0} is disconnected.</value></data>
+  <data name="Peer.DiscoveryIsOff" xml:space="preserve"><value>Finding computers in the network is turned off.</value></data>
+  <data name="Peer.Restarting" xml:space="preserve"><value>{0} is restarting. Try again in a moment.</value></data>
+  <data name="Permission.NotLacking" xml:space="preserve"><value>{0} has this permission already.</value></data>
+  <data name="Peer.Busy" xml:space="preserve"><value>{0} is busy. Try again in a moment.</value></data>
+  <data name="Tablet.NotFound" xml:space="preserve"><value>{0} cannot find this tablet.</value></data>
+  <data name="Tablet.Lacks" xml:space="preserve"><value>{0}: {1}. No picture can get to the tablet. {2}</value></data>
+  <data name="Tablet.ReturnFirst" xml:space="preserve"><value>Click the dashed line between it and the tablet, and follow the steps to give it its screen back.</value></data>
+  <data name="Tablet.CannotReach" xml:space="preserve"><value>{0} cannot reach {1}.</value></data>
+  <data name="Tablet.NotInUse" xml:space="preserve"><value>{0} is not using this tablet.</value></data>
+  <data name="Tablet.NotGiven" xml:space="preserve"><value>{0} could not be handed over and still shows {1}.</value></data>
+  <data name="Peer.TooOld" xml:space="preserve"><value>The MonitorSwitch of {0} is too old.</value></data>
+  <data name="Tablet.Reconnecting" xml:space="preserve"><value>{0} Connecting again…</value></data>
+  <data name="Tablet.Connecting" xml:space="preserve"><value>Connecting to {0}…</value></data>
+  <data name="Tablet.ShowsOther" xml:space="preserve"><value>{0} is showing {1}. Disconnect it on {1}, or choose this computer on the tablet.</value></data>
+  <data name="Tablet.Reserved" xml:space="preserve"><value>{0} keeps its place for another computer that is not there now. Open MonitorSwitch on that computer, or shake the tablet to open the settings of OpenDisplay, and tap Grant next to {1} under Playback.</value></data>
+  <data name="Tablet.Starting" xml:space="preserve"><value>Setting up the extra screen…</value></data>
+  <data name="Tablet.InUse" xml:space="preserve"><value>{0} is an extra screen of this computer. Arrange it in {1}.</value></data>
+  <data name="Tablet.CanBe" xml:space="preserve"><value>{0} can be an extra screen of this computer.</value></data>
+  <data name="Update.Done" xml:space="preserve"><value>Updated to {0}.</value></data>
+  <data name="Recovery.Question" xml:space="preserve"><value>This Mac stops sending video to this display and tries to start again after about 8 seconds. The display chooses an input by itself, which may not be the one you want. The built-in screen of the MacBook has to stay on.
+
+If it does not come back, you may have to reconnect the display or restart. Continue?</value></data>
+  <data name="Recovery.Title" xml:space="preserve"><value>Automatic switching (experimental)</value></data>
+  <data name="Recovery.NoHelper" xml:space="preserve"><value>The program that brings the signal back is missing. Build MonitorSwitch again.</value></data>
+  <data name="Recovery.NoRuntime" xml:space="preserve"><value>The .NET runtime is missing, so the program that brings the signal back cannot start.</value></data>
+  <data name="Recovery.NotStarted" xml:space="preserve"><value>The program that brings the signal back could not start: {0}</value></data>
+  <data name="Settings.NotSaved" xml:space="preserve"><value>Could not save the settings: {0}</value></data>
+  <data name="Input.Code" xml:space="preserve"><value>Input {0}</value></data>
+  <data name="Display.Unnamed" xml:space="preserve"><value>Display</value></data>
+  <data name="Display.Numbered" xml:space="preserve"><value>External display {0}</value></data>
+  <data name="M1ddc.OnlyMac" xml:space="preserve"><value>This needs macOS and m1ddc.</value></data>
+  <data name="M1ddc.Missing" xml:space="preserve"><value>m1ddc is missing. Run brew install m1ddc first.</value></data>
+  <data name="M1ddc.Timeout" xml:space="preserve"><value>m1ddc did not answer in time. Check the cable of the display and its DDC/CI setting.</value></data>
+  <data name="M1ddc.Failed" xml:space="preserve"><value>m1ddc failed: {0}</value></data>
+  <data name="Peer.NotTrusted" xml:space="preserve"><value>No answer that can be trusted.</value></data>
+  <data name="Update.BadSignature" xml:space="preserve"><value>The signature is wrong. Nothing was updated.</value></data>
+  <data name="Update.BadName" xml:space="preserve"><value>The update has a wrong file name in it. Nothing was updated.</value></data>
+  <data name="Update.TooLarge" xml:space="preserve"><value>A file of the update is too large. Nothing was updated.</value></data>
+  <data name="Update.Damaged" xml:space="preserve"><value>{0} arrived damaged. Nothing was updated.</value></data>
+  <data name="Update.BadVersion" xml:space="preserve"><value>The version number of the update is wrong. Nothing was updated.</value></data>
+  <data name="Update.NotStarted" xml:space="preserve"><value>the new version did not start</value></data>
+  <data name="Peer.BadData" xml:space="preserve"><value>The data has a wrong format.</value></data>
+  <data name="Mac.NoClass" xml:space="preserve"><value>This macOS has no {0}.</value></data>
+  <data name="Tablet.NoRecording" xml:space="preserve"><value>Screen recording is not allowed. Allow MonitorSwitch in System Settings › Privacy &amp; Security › Screen &amp; System Audio Recording, then open it again.</value></data>
+  <data name="Encoder.NotStarted" xml:space="preserve"><value>The video encoder did not start ({0}).</value></data>
+  <data name="Screen.NotListed" xml:space="preserve"><value>macOS does not list the new virtual screen.</value></data>
+  <data name="Tablet.BadData" xml:space="preserve"><value>The tablet sent data that cannot be read.</value></data>
+  <data name="Tablet.Ended" xml:space="preserve"><value>The tablet has ended the connection.</value></data>
+  <data name="Tablet.OpenIt" xml:space="preserve"><value>Cannot reach {0}. Open OpenDisplay on the tablet.</value></data>
+  <data name="Tablet.Lost" xml:space="preserve"><value>The connection to {0} was lost.</value></data>
+  <data name="Screen.NotMade" xml:space="preserve"><value>macOS did not make the virtual screen.</value></data>
+  <data name="Screen.BadSize" xml:space="preserve"><value>macOS does not accept the size of this virtual screen.</value></data>
+  <data name="Encoder.None" xml:space="preserve"><value>This computer has no hardware encoder for H.264.</value></data>
+  <data name="Encoder.Code" xml:space="preserve"><value> ({0:X8})</value></data>
+  <data name="Encoder.AllRefuse" xml:space="preserve"><value>None of the H.264 encoders ({0}) takes the picture of the virtual screen{1}.</value></data>
+  <data name="Screen.NoPicture" xml:space="preserve"><value>Windows gave no picture of the virtual screen: {0}</value></data>
+  <data name="Screen.Stopped" xml:space="preserve"><value>The extra screen has stopped: {0}</value></data>
+  <data name="Screen.NotEnabled" xml:space="preserve"><value>Windows has not turned on the virtual screen yet.</value></data>
+  <data name="Screen.NoDriver" xml:space="preserve"><value>The virtual display driver is missing.</value></data>
+  <data name="Screen.DriverIdle" xml:space="preserve"><value>The virtual display driver gives no screen. Look in Virtual Driver Control whether it is running.</value></data>
+  <data name="Screen.NotChanged" xml:space="preserve"><value>Windows did not change the virtual screen ({0}).</value></data>
+  <data name="Window.Title" xml:space="preserve"><value>Your space</value></data>
+  <data name="Window.Computers" xml:space="preserve"><value>Computers in the network</value></data>
+  <data name="Window.Refresh" xml:space="preserve"><value>↻  Refresh displays</value></data>
+  <data name="Window.Looking" xml:space="preserve"><value>Looking for displays…</value></data>
+  <data name="Window.Language" xml:space="preserve"><value>Language</value></data>
+  <data name="Window.SystemLanguage" xml:space="preserve"><value>Same as the system</value></data>
+  <data name="List.Separator" xml:space="preserve"><value>, </value></data>
+  <data name="Device.OfType" xml:space="preserve"><value>{0} device</value></data>
+  <data name="Device.Automatic" xml:space="preserve"><value>Automatic</value></data>
+  <data name="Device.Console" xml:space="preserve"><value>Game console</value></data>
+  <data name="Device.Other" xml:space="preserve"><value>Other</value></data>
+  <data name="Display.UnknownMaker" xml:space="preserve"><value>Unknown maker</value></data>
+  <data name="Permission.Return" xml:space="preserve"><value>give it back</value></data>
+  <data name="Permission.Install" xml:space="preserve"><value>install it</value></data>
+  <data name="Permission.Set" xml:space="preserve"><value>set it</value></data>
+  <data name="Permission.Request" xml:space="preserve"><value>request it</value></data>
+  <data name="Recovery.UnknownDisplay" xml:space="preserve"><value>The display to bring back is not known.</value></data>
+  <data name="Recovery.NoList" xml:space="preserve"><value>Could not read which displays are active.</value></data>
+  <data name="Recovery.NotSafe" xml:space="preserve"><value>The external display and an active built-in screen could not be told for sure. The signal was not stopped.</value></data>
+  <data name="Recovery.NotSupported" xml:space="preserve"><value>This version of macOS does not support the experimental control of displays. The signal was not stopped.</value></data>
+  <data name="Recovery.Releasing" xml:space="preserve"><value>Stopping the signal for a moment. It should be back after 8 seconds.</value></data>
+  <data name="Recovery.NotReleased" xml:space="preserve"><value>Could not stop the signal (error {0}).</value></data>
+  <data name="Recovery.Back" xml:space="preserve"><value>macOS sends the signal again. The display may still show another input.</value></data>
+  <data name="Recovery.NotBack" xml:space="preserve"><value>Could not make sure that the signal is back (error {0}). Reconnect the display or restart the Mac.</value></data>
+</root>

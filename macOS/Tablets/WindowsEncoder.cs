@@ -51,7 +51,7 @@ internal sealed unsafe class WindowsEncoder : IDisposable
     private IMFTransform Choose()
     {
         int count = 0;
-        string problem = "";
+        Said problem = Said.Nothing;
         using var found = MediaFactory.MFTEnumEx(TransformCategoryGuids.VideoEncoder, (uint)(EnumFlag.EnumFlagHardware | EnumFlag.EnumFlagSortandfilter),
             new RegisterTypeInfo { GuidMajorType = MediaTypeGuids.Video, GuidSubtype = VideoFormatGuids.NV12 },
             new RegisterTypeInfo { GuidMajorType = MediaTypeGuids.Video, GuidSubtype = VideoFormatGuids.H264 });
@@ -73,7 +73,7 @@ internal sealed unsafe class WindowsEncoder : IDisposable
             catch (Exception exception) when (exception is SharpGenException or COMException or ArgumentException)
             {
                 int code = exception is SharpGenException sharp ? sharp.ResultCode.Code : exception.HResult;
-                problem = $"（{code:X8}）";
+                problem = Texts.Say("Encoder.Code", code);
                 Trace.WriteLine($"MonitorSwitch tablet: {name} refuses at \"{step}\": {code:X8}");
                 Free(ref events);
                 Free(ref codec);
@@ -81,7 +81,7 @@ internal sealed unsafe class WindowsEncoder : IDisposable
                 activate.ShutdownObject();
             }
         }
-        throw new InvalidOperationException(count == 0 ? "这台电脑没有硬件 H.264 编码器。" : $"{count} 个 H.264 编码器都不接受虚拟屏幕的画面{problem}。");
+        throw new Failure(count == 0 ? Texts.Say("Encoder.None") : Texts.Say("Encoder.AllRefuse", count, problem));
     }
 
     private void SetUp(IMFTransform one)

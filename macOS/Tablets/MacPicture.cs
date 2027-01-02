@@ -25,7 +25,7 @@ internal sealed class MacPicture : ITabletPicture
     }
 
     /// <param name="dispatcher">Of the main thread, which macOS wants for screens.</param>
-    public static async Task<ITabletPicture> StartAsync(Tablet tablet, TabletPanel panel, TabletLink link, Dispatcher dispatcher, Action<string> failed)
+    public static async Task<ITabletPicture> StartAsync(Tablet tablet, TabletPanel panel, TabletLink link, Dispatcher dispatcher, Action<Said> failed)
     {
         var picture = new MacPicture(panel, link, dispatcher);
         try
@@ -33,7 +33,7 @@ internal sealed class MacPicture : ITabletPicture
             if (TestTablet.DrawnPicture) picture.Draw(panel);
             else
             {
-                if (!ScreenRecorder.IsAllowed) throw new UnauthorizedAccessException("没有录屏权限。请在“系统设置 › 隐私与安全性 › 屏幕与系统音频录制”里允许 MonitorSwitch，然后重新打开它。");
+                if (!ScreenRecorder.IsAllowed) throw new Failure(Texts.Say("Tablet.NoRecording"));
                 picture.screen = await dispatcher.InvokeAsync(() => new VirtualScreen(tablet.Name, panel.Width, panel.Height, panel.Scale, Serial(tablet.Id)));
                 for (int i = 0; i < 15 && !await dispatcher.InvokeAsync(picture.screen.KeepMode); i++) await Task.Delay(200);
                 picture.recorder = await ScreenRecorder.StartAsync(picture.screen.Id, panel.Width, panel.Height, picture.Show, failed);

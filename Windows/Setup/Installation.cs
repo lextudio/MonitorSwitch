@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Win32;
+using static MonitorSwitch.Setup.Language;
 
 namespace MonitorSwitch.Setup;
 
@@ -40,21 +41,21 @@ internal static class Installation
         string fresh = Folder + ".new", old = Folder + ".old";
         // The folder is replaced as a whole, so it must not be one with something else in it.
         if (!Exists && Directory.Exists(Folder) && Directory.EnumerateFileSystemEntries(Folder).Any())
-            throw new InvalidOperationException(Folder + " 里有别的文件，没有安装。请先移走它们。");
+            throw new InvalidOperationException(Say($"There are other files in {Folder}. Nothing was installed. Move them away first.", Folder + " 里有别的文件，没有安装。请先移走它们。", $"{Folder} 裡有其他檔案，沒有安裝。請先移走它們。"));
         try
         {
             Directory.CreateDirectory(work);
             archive ??= Download(work, report);
-            report("正在解压…", -1);
+            report(Say("Unpacking…", "正在解压…", "正在解壓縮…"), -1);
             Delete(fresh);
             ZipFile.ExtractToDirectory(archive, work); // refuses names that lead out of the folder
             string source = Path.Combine(work, "MonitorSwitch");
-            if (!File.Exists(Path.Combine(source, Library)) || !File.Exists(Path.Combine(source, Program))) throw new InvalidDataException("安装包里没有 MonitorSwitch。");
+            if (!File.Exists(Path.Combine(source, Library)) || !File.Exists(Path.Combine(source, Program))) throw new InvalidDataException(Say("MonitorSwitch is not in the package.", "安装包里没有 MonitorSwitch。", "安裝套件裡沒有 MonitorSwitch。"));
             Directory.CreateDirectory(Path.GetDirectoryName(Folder)!);
             Copy(source, fresh);
             File.Copy(Environment.ProcessPath!, Path.Combine(fresh, "Setup.exe"));
 
-            report("正在安装…", -1);
+            report(Say("Installing…", "正在安装…", "正在安裝…"), -1);
             Close();
             Delete(old);
             bool had = Directory.Exists(Folder);
@@ -114,7 +115,7 @@ internal static class Installation
                 {
                     if (!string.Equals(Path.GetDirectoryName(process.MainModule?.FileName), Folder, StringComparison.OrdinalIgnoreCase)) continue;
                     process.CloseMainWindow();
-                    if (!process.WaitForExit(20_000)) throw new InvalidOperationException("MonitorSwitch 还在运行。请先关闭它，再试一次。");
+                    if (!process.WaitForExit(20_000)) throw new InvalidOperationException(Say("MonitorSwitch is still running. Close it first, then try again.", "MonitorSwitch 还在运行。请先关闭它，再试一次。", "MonitorSwitch 還在執行。請先關閉它，再試一次。"));
                 }
                 catch (Exception ex) when (ex is System.ComponentModel.Win32Exception || ex is InvalidOperationException && process.HasExited) { }
             }
@@ -122,7 +123,7 @@ internal static class Installation
 
     private static string Download(string folder, Action<string, int> report)
     {
-        report("正在查找最新版…", -1);
+        report(Say("Looking for the latest version…", "正在查找最新版…", "正在尋找最新版…"), -1);
         using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("MonitorSwitch-Setup");
         try
@@ -131,7 +132,7 @@ internal static class Installation
             string version = release.RootElement.GetProperty("tag_name").GetString()!;
             var asset = release.RootElement.GetProperty("assets").EnumerateArray().FirstOrDefault(item => item.GetProperty("name").GetString() == Archive);
             if (asset.ValueKind != JsonValueKind.Object || asset.GetProperty("digest").GetString() is not { } digest || !digest.StartsWith("sha256:"))
-                throw new InvalidDataException($"{version} 没有 Windows 安装包。");
+                throw new InvalidDataException(Say($"{version} has no package for Windows.", $"{version} 没有 Windows 安装包。", $"{version} 沒有 Windows 安裝套件。"));
 
             string file = Path.Combine(folder, Archive);
             using (var response = http.GetAsync(asset.GetProperty("browser_download_url").GetString(), HttpCompletionOption.ResponseHeadersRead).GetAwaiter().GetResult())
@@ -141,13 +142,13 @@ internal static class Installation
                 using var from = response.Content.ReadAsStream();
                 using var to = File.Create(file);
                 var part = new byte[1 << 20];
-                for (int read; (read = from.Read(part)) > 0; report($"正在下载 {version}…", total > 0 ? (int)(got * 100 / total) : -1)) { to.Write(part, 0, read); got += read; }
+                for (int read; (read = from.Read(part)) > 0; report(Say($"Downloading {version}…", $"正在下载 {version}…", $"正在下載 {version}…"), total > 0 ? (int)(got * 100 / total) : -1)) { to.Write(part, 0, read); got += read; }
             }
             using var check = File.OpenRead(file);
-            if (!Convert.ToHexString(SHA256.HashData(check)).Equals(digest["sha256:".Length..], StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("下载的文件不完整，请再试一次。");
+            if (!Convert.ToHexString(SHA256.HashData(check)).Equals(digest["sha256:".Length..], StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException(Say("The download is not complete. Try again.", "下载的文件不完整，请再试一次。", "下載的檔案不完整，請再試一次。"));
             return file;
         }
-        catch (HttpRequestException ex) { throw new InvalidOperationException("不能从 GitHub 下载，请检查网络。\n" + ex.Message, ex); }
+        catch (HttpRequestException ex) { throw new InvalidOperationException(Say("Could not download from GitHub. Check the network.\n" + ex.Message, "不能从 GitHub 下载，请检查网络。\n" + ex.Message, "無法從 GitHub 下載，請檢查網路。\n" + ex.Message), ex); }
     }
 
     // Not moved: the folder for temporary files can be on another drive.
