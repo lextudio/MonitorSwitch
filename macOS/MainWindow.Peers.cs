@@ -294,7 +294,11 @@ public partial class MainWindow
             PeerList.Children.Add(button);
             if (IsPaired(peer))
                 foreach (string permission in peer.Missing)
-                    PeerList.Children.Add(PermissionButton(permission, $"{peer.Name} 会在它自己的屏幕上申请，要在那边允许。", async () => await AskPermissionOfAsync(peer, permission)));
+                    PeerList.Children.Add(PermissionButton(permission, $"{peer.Name} 会在它自己的屏幕上申请，要在那边允许。", async () =>
+                    {
+                        if (permission == Permission.Remote) ShowGuide(peer.Id, peer.Name);
+                        else await AskPermissionOfAsync(peer, permission);
+                    }));
         }
         var newest = online.Where(peer => peer.AppVersion > PeerUpdate.ThisVersion && !IsPaired(peer)).MaxBy(peer => peer.AppVersion);
         UpdateButton.Visibility = newest == null ? Visibility.Collapsed : Visibility.Visible;

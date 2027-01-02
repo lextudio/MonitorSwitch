@@ -17,14 +17,20 @@ internal static class Permission
     /// <summary>On Windows: the driver does not offer the size of the tablet yet, so the picture does not fill it.</summary>
     public const string Size = "size";
 
-    public static bool IsKnown(string permission) => permission is Screen or Network or Driver or Size;
+    /// <summary>On Windows: the user works there through a remote desktop, where the screen of the driver is out of reach.</summary>
+    public const string Remote = "remote";
+
+    public static bool IsKnown(string permission) => permission is Screen or Network or Driver or Size or Remote;
     /// <summary>Without it the computer cannot show anything on a tablet.</summary>
-    public static bool IsForScreen(string permission) => permission is Screen or Driver;
-    public static string NameOf(string permission) => permission switch { Screen => "录屏权限", Driver => "虚拟显示器驱动", Size => "这块平板的屏幕尺寸", _ => "本地网络权限" };
+    public static bool IsForScreen(string permission) => permission is Screen or Driver or Remote;
+    /// <summary>What is wrong, in a few words.</summary>
+    public static string ProblemOf(string permission) => permission == Remote ? "正在被远程桌面使用" : "缺" + NameOf(permission);
+    public static string NameOf(string permission) => permission switch { Screen => "录屏权限", Driver => "虚拟显示器驱动", Size => "这块平板的屏幕尺寸", Remote => "把画面还给本机", _ => "本地网络权限" };
     public static string HintOf(string permission) => permission switch
     {
         Screen => "没有它，画面送不到平板。",
         Driver => "没有它，Windows 没有可以送到平板的屏幕。",
+        Remote => "在远程桌面里，Windows 不让程序用虚拟屏幕。",
         Size => "没有它，画面不能铺满平板，也不够清楚。",
         _ => "没有它，找不到平板和其他电脑。",
     };
@@ -61,15 +67,23 @@ public partial class MainWindow
         var found = new List<string>();
         if (OperatingSystem.IsWindows())
         {
-            if ((tablets.Count > 0 || settings.TabletInUse != null) && !ScreenAllowed()) found.Add(Permission.Driver);
+            if ((tablets.Count > 0 || settings.TabletInUse != null) && MissingForScreen() is { } lacking) found.Add(lacking);
             else if (WantedPanel is { } panel && !WindowsScreen.HasSize(panel)) found.Add(Permission.Size);
             return found;
         }
         if (!OperatingSystem.IsMacOS()) return found;
         if (tabletFinder?.IsRefused == true) found.Add(Permission.Network);
         // Only who has a tablet needs to record.
-        if ((tablets.Count > 0 || settings.TabletInUse != null) && !ScreenAllowed()) found.Add(Permission.Screen);
+        if ((tablets.Count > 0 || settings.TabletInUse != null) && MissingForScreen() is { } needed) found.Add(needed);
         return found;
+    }
+
+    /// <summary>What keeps this computer from using a tablet as its screen; null when it can.</summary>
+    private static string? MissingForScreen()
+    {
+        if (Permission.Test?.FirstOrDefault(Permission.IsForScreen) is { } test) return test;
+        if (ScreenAllowed()) return null;
+        return !OperatingSystem.IsWindows() ? Permission.Screen : WindowsSession.HidesScreen() ? Permission.Remote : Permission.Driver;
     }
 
     private void WatchPermissions()
@@ -86,7 +100,7 @@ public partial class MainWindow
         var now = FindMissing();
         if (now.SequenceEqual(missing)) return;
         // Windows makes a new screen a part of the desktop at once, where nobody sees it before a tablet shows it.
-        if (missing.Contains(Permission.Driver) && !now.Contains(Permission.Driver)) LeaveWindowsScreen();
+        if (missing.Any(Permission.IsForScreen) && !now.Any(Permission.IsForScreen)) LeaveWindowsScreen();
         missing = now;
         peers?.Update(now: true);
         Render();
@@ -101,8 +115,24 @@ public partial class MainWindow
             Process.Start(new ProcessStartInfo(WindowsDriver.Page) { UseShellExecute = true })?.Dispose();
             return $"{MachineName} 的浏览器已打开下载页：下载 VirtualDriverControl 并运行，点 Download & install，Windows 会请你确认一次。装好后这里会自己发现。";
         }
+        if (permission == Permission.Remote)
+        {
+            ReturnToConsole();
+            return $"请在 {MachineName} 的远程桌面里允许 MonitorSwitch 用管理员身份做这一步。远程桌面随后会断开，这是正常的。";
+        }
         if (WantedPanel is { } panel && !askingForSize) SetWindowsSize(panel);
         return $"请在 {MachineName} 上允许 MonitorSwitch 用管理员身份改一次驱动的设置。虚拟屏幕会重新启动，平板的画面会断几秒。";
+    }
+
+    private bool returning;
+
+    private async void ReturnToConsole()
+    {
+        if (returning) return;
+        returning = true;
+        try { Status.Text = await WindowsDriver.RunAsAdministratorAsync(WindowsSession.ReturnArgument) ? "画面已还给这台电脑。" : "没有把画面还给这台电脑，远程桌面还在用它。"; }
+        finally { returning = false; }
+        LookAtPermissions();
     }
 
     private async void SetWindowsSize(TabletPanel panel)
@@ -156,7 +186,7 @@ public partial class MainWindow
     {
         var button = new Button
         {
-            Content = new TextBlock { Text = $"⚠  缺{Permission.NameOf(permission)}，点这里{(permission == Permission.Driver ? "安装" : permission == Permission.Size ? "设置" : "申请")}", FontSize = 11, TextWrapping = TextWrapping.Wrap },
+            Content = new TextBlock { Text = $"⚠  {Permission.ProblemOf(permission)}，点这里{(permission == Permission.Remote ? "还给本机" : permission == Permission.Driver ? "安装" : permission == Permission.Size ? "设置" : "申请")}", FontSize = 11, TextWrapping = TextWrapping.Wrap },
             Background = Brush("#FBEBD3"), Foreground = Brush("#9A5B13"), HorizontalContentAlignment = HorizontalAlignment.Left,
             Padding = new Thickness(10, 7, 8, 7), Margin = new Thickness(0, 0, 0, 8), ToolTip = hint,
         };
@@ -168,6 +198,11 @@ public partial class MainWindow
     {
         PermissionList.Children.Clear();
         foreach (string permission in missing)
-            PermissionList.Children.Add(PermissionButton(permission, Permission.HintOf(permission), () => Status.Text = AskPermission(permission)));
+            PermissionList.Children.Add(PermissionButton(permission, Permission.HintOf(permission), () =>
+            {
+                // The guide says first what it means for the computer.
+                if (permission == Permission.Remote) ShowGuide(settings.PeerId, MachineName);
+                else Status.Text = AskPermission(permission);
+            }));
     }
 }

@@ -91,10 +91,13 @@ internal static unsafe class WindowsScreen
             Size = (ushort)sizeof(Mode), Fields = PositionField | BitsField | SizeFields | RateField,
             Bits = 32, Width = best.Width, Height = best.Height, Rate = best.Rate,
         };
-        (mode.X, mode.Y) = place is { Length: 2 } ? (place[0], place[1]) : (RightEdge(name), 0);
+        // The only screen has to be at the origin.
+        (mode.X, mode.Y) = !HasOther(name) ? (0, 0) : place is { Length: 2 } ? (place[0], place[1]) : (RightEdge(name), 0);
         Change(name, mode);
         return name;
     }
+
+    private static bool HasOther(string except) => Devices().Any(device => device.Attached && device.Name != except);
 
     private static int RightEdge(string except)
     {
@@ -108,10 +111,10 @@ internal static unsafe class WindowsScreen
     }
 
     /// <summary>Takes the screen out of the desktop; Windows moves its windows to another one.</summary>
-    /// <returns>The place it had, null when it was not there.</returns>
+    /// <returns>The place it had, null when it was not there or is the only one, which stays.</returns>
     public static int[]? Detach()
     {
-        if (Devices().FirstOrDefault(device => device.Id.Contains(HardwareId, StringComparison.OrdinalIgnoreCase)) is not { Name: { } name, Attached: true }) return null;
+        if (Devices().FirstOrDefault(device => device.Id.Contains(HardwareId, StringComparison.OrdinalIgnoreCase)) is not { Name: { } name, Attached: true } || !HasOther(name)) return null;
         var mode = new Mode { Size = (ushort)sizeof(Mode) };
         int[]? place = EnumDisplaySettingsExW(name, Current, ref mode, 0) != 0 ? [mode.X, mode.Y] : null;
         // No size means: not a part of the desktop.
@@ -128,6 +131,54 @@ internal static unsafe class WindowsScreen
     }
 }
 
+/// <summary>
+/// Whose screens the programs of this user see. Within a remote desktop these are only the ones of the remote computer, so the screen
+/// for a tablet is out of reach, although its driver works.
+/// </summary>
+internal static class WindowsSession
+{
+    public const string ReturnArgument = "--return-to-console";
+
+    [DllImport("kernel32")] private static extern uint WTSGetActiveConsoleSessionId();
+    [DllImport("cfgmgr32", CharSet = CharSet.Unicode)] private static extern int CM_Locate_DevNodeW(out uint node, string id, uint flags);
+
+    private static int Own { get { using var process = Process.GetCurrentProcess(); return process.SessionId; } }
+
+    /// <summary>Whether only the remote desktop hides the screen. Also true after it was closed, until somebody signs in at the computer.</summary>
+    public static bool HidesScreen() => OperatingSystem.IsWindows() && Own != WTSGetActiveConsoleSessionId() && HasDriver();
+
+    // The list of the screens does not tell it there, but that of the devices does.
+    private static bool HasDriver()
+    {
+        if (!OperatingSystem.IsWindows()) return false;
+        const string root = @"ROOT\DISPLAY";
+        try
+        {
+            using var all = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\" + root);
+            foreach (string name in all?.GetSubKeyNames() ?? [])
+            {
+                using var device = all!.OpenSubKey(name);
+                if (device?.GetValue("HardwareID") is string[] ids && ids.Any(id => id.EndsWith(@"\" + WindowsScreen.HardwareId, StringComparison.OrdinalIgnoreCase))
+                    && CM_Locate_DevNodeW(out _, $@"{root}\{name}", 0) == 0) return true;
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
+        return false;
+    }
+
+    /// <summary>The part that runs as administrator: shows what is open at the computer itself, which ends the remote desktop.</summary>
+    public static int Return()
+    {
+        try
+        {
+            using var move = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "tscon.exe"), [Own.ToString(), "/dest:console"]) { CreateNoWindow = true })!;
+            move.WaitForExit();
+            return move.ExitCode;
+        }
+        catch (System.ComponentModel.Win32Exception) { return 1; }
+    }
+}
+
 /// <summary>What the Virtual Display Driver has to be told. Only an administrator can do that.</summary>
 internal static class WindowsDriver
 {
@@ -136,11 +187,14 @@ internal static class WindowsDriver
 
     /// <summary>Starts this program once more as administrator, to tell the driver the size of the tablet. Windows asks the user first.</summary>
     /// <returns>Whether it was done.</returns>
-    public static async Task<bool> AskForSizeAsync(TabletPanel panel)
+    public static Task<bool> AskForSizeAsync(TabletPanel panel) => RunAsAdministratorAsync(SizeArgument, $"{panel.Width}x{panel.Height}");
+
+    /// <summary>Starts this program once more as administrator for one task. Windows asks the user first.</summary>
+    public static async Task<bool> RunAsAdministratorAsync(params string[] arguments)
     {
         try
         {
-            using var process = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, [SizeArgument, $"{panel.Width}x{panel.Height}"]) { UseShellExecute = true, Verb = "runas" });
+            using var process = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, arguments) { UseShellExecute = true, Verb = "runas" });
             if (process == null) return false;
             await process.WaitForExitAsync();
             return process.ExitCode == 0;

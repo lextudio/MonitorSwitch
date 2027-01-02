@@ -204,10 +204,9 @@ public partial class MainWindow
                     if (tablet == null) return new SwitchResult(false, $"{MachineName} 找不到这块平板。");
                     if (session == null)
                     {
-                        if (!ScreenAllowed())
+                        if (MissingForScreen() is { } needed)
                         {
-                            string needed = OperatingSystem.IsWindows() ? Permission.Driver : Permission.Screen;
-                            return new SwitchResult(false, $"{MachineName} 缺{Permission.NameOf(needed)}，画面送不到平板。{AskPermission(needed)}");
+                            return new SwitchResult(false, $"{MachineName} {Permission.ProblemOf(needed)}，画面送不到平板。{(needed == Permission.Remote ? "点它和平板之间的虚线，按步骤把画面还给它。" : AskPermission(needed))}");
                         }
                         await StopTabletAsync();
                         UseTablet(tablet);

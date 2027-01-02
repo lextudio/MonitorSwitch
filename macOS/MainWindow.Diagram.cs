@@ -105,7 +105,7 @@ public partial class MainWindow
             // To find a tablet is not enough: a computer that lacks the driver or the permission for it has to be set up first.
             if (tablets.Contains(tablet))
             {
-                bool shows = session?.State == TabletState.Showing, ready = shows || ScreenAllowed();
+                bool shows = session?.State == TabletState.Showing, ready = shows || MissingForScreen() == null;
                 Connect(screen, Own(), "扩展屏幕", shows, ready ? () => SwitchTabletAsync(tablet, null) : null, setUp: ready ? null : () => ShowGuide(settings.PeerId, MachineName));
             }
             foreach (var peer in online)

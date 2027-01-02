@@ -11,6 +11,7 @@ public partial class App : Application
     {
         // Started as administrator for this only, without a window.
         if (e.Args is [WindowsDriver.SizeArgument, var size]) System.Environment.Exit(WindowsDriver.SetSize(size));
+        if (e.Args is [WindowsSession.ReturnArgument]) System.Environment.Exit(WindowsSession.Return());
         base.OnStartup(e);
 #if DEBUG
         if (System.Environment.GetEnvironmentVariable("MONITORSWITCH_DEVFLOW") == "1")
