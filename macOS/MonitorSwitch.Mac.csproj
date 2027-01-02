@@ -7,7 +7,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- The computers in a network tell each other this: raise it with every release. -->
-    <Version>1.5.8</Version>
+    <Version>1.5.9</Version>
     <ApplicationIcon>../MonitorSwitch.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
@@ -47,5 +47,12 @@
     <Copy SourceFiles="Starter/Info.plist" DestinationFolder="$(OutDir)MonitorSwitch.app/Contents/" />
     <Exec Command="clang -Wall -Wextra -Werror -O2 -arch arm64 -mmacosx-version-min=14.0 -framework CoreFoundation Starter/main.c -o &quot;$(OutDir)MonitorSwitch.app/Contents/MacOS/MonitorSwitch&quot;" />
     <Exec Command="codesign --force --options runtime --sign &quot;$(MacSigner)&quot; &quot;$(OutDir)MonitorSwitch.app&quot;" />
+  </Target>
+  <!-- An update deletes nothing, so files of old versions stay. Only those named here go to other computers. Must be the last one. -->
+  <Target Name="WriteFileList" AfterTargets="Build">
+    <ItemGroup>
+      <ProgramFiles Include="$(OutDir)**/*" Exclude="$(OutDir)files.txt;$(OutDir).previous/**/*" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(OutDir)files.txt" Lines="@(ProgramFiles->'%(RecursiveDir)%(Filename)%(Extension)')" Overwrite="true" WriteOnlyWhenDifferent="true" />
   </Target>
 </Project>

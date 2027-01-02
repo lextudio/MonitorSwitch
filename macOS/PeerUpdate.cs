@@ -446,13 +446,20 @@ internal sealed class PeerUpdate : IDisposable
 
     private static Version Normal(Version version) => new(version.Major, version.Minor, Math.Max(version.Build, 0));
 
-    private static Dictionary<string, string> Hashes(string folder) => Directory.GetFiles(folder, "*", SearchOption.AllDirectories)
-        .Select(path => Path.GetRelativePath(folder, path).Replace('\\', '/')).Where(IsProgramFile).ToDictionary(name => name, name => Hash(Path.Combine(folder, name)));
+    // The files of this version. Others in the folder were left by versions before and would only make an update large.
+    private static Dictionary<string, string> Hashes(string folder)
+    {
+        string list = Path.Combine(folder, FileList);
+        var listed = File.Exists(list) ? File.ReadAllLines(list).Select(name => name.Replace('\\', '/')).Append(FileList).ToHashSet() : null;
+        return Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Select(path => Path.GetRelativePath(folder, path).Replace('\\', '/'))
+            .Where(name => IsProgramFile(name) && listed?.Contains(name) != false).ToDictionary(name => name, name => Hash(Path.Combine(folder, name)));
+    }
 
     // Files without an ending and .exe files in the folder itself are starters for one system.
     // Those for Linux come from old versions: an update deletes nothing, so they would go from computer to computer for ever.
     private static bool IsProgramFile(string name) => IsSafe(name) && !name.StartsWith("runtimes/linux") && !name.EndsWith(".pdb") && !name.EndsWith(".dev.json")
         && (name.Contains('/') || (Path.HasExtension(name) && !name.EndsWith(".exe") && !IsStarter(name)));
+    private const string FileList = "files.txt"; // written by the build
     private static bool IsStarter(string name) => name is "MonitorSwitch.Mac";
     private static bool IsSafe(string name) => name.Length is > 0 and < 250 && name.IndexOfAny(['\\', ':', '\0']) < 0 && !name.StartsWith('/')
         && name.Split('/').All(part => part.Length > 0 && part is not ("." or "..") && part != ".previous");
