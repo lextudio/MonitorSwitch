@@ -216,7 +216,8 @@ internal sealed unsafe class WindowsEncoder : IDisposable
         byte[] data;
         try { data = new ReadOnlySpan<byte>((void*)start, length).ToArray(); }
         finally { buffer.Unlock(); }
-        var (whole, hasParameters) = Look(data);
+        var units = new MemoryStream(data.Length + 64);
+        var (whole, hasParameters) = MarkUnits(data, units);
         var packed = new MemoryStream(data.Length + 256);
         long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         packed.Write(Encoding.ASCII.GetBytes($"{{\"cap\":{now},\"snd\":{now}}}"));
@@ -227,24 +228,39 @@ internal sealed unsafe class WindowsEncoder : IDisposable
                 using var type = transform.GetOutputCurrentType(0);
                 parameters = type.GetBlob(MediaTypeAttributeKeys.MpegSequenceHeader);
             }
-            packed.Write(parameters);
+            MarkUnits(parameters, packed);
         }
-        packed.Write(data);
+        units.WriteTo(packed);
         return packed.ToArray();
     }
 
-    /// <summary>Whether the units, each after a mark 0 0 1, are a whole picture, and whether they bring its parameters.</summary>
-    internal static (bool Whole, bool HasParameters) Look(ReadOnlySpan<byte> data)
+    /// <summary>
+    /// Writes the units with the mark 0 0 0 1 before each, the only one the tablet looks for. Encoders put the short mark 0 0 1 before
+    /// some, and such a unit would count as a part of the one before it. Those without a picture or parameters stay away: the tablet
+    /// would take the mark of a new picture for a picture.
+    /// </summary>
+    /// <returns>Whether they are a whole picture, and whether they bring its parameters.</returns>
+    internal static (bool Whole, bool HasParameters) MarkUnits(ReadOnlySpan<byte> data, Stream target)
     {
-        const int wholePicture = 5, parameters = 7, picture = 1;
-        bool hasParameters = false;
-        for (int at; (at = data.IndexOf((ReadOnlySpan<byte>)[0, 0, 1])) >= 0 && at + 3 < data.Length; data = data[(at + 3)..])
+        const int wholePicture = 5, information = 6, parameters = 7, newPicture = 9, filler = 12;
+        ReadOnlySpan<byte> mark = [0, 0, 1];
+        bool whole = false, hasParameters = false;
+        int at = data.IndexOf(mark);
+        while (at >= 0)
         {
-            int kind = data[at + 3] & 31;
+            data = data[(at + mark.Length)..];
+            at = data.IndexOf(mark);
+            // A unit never ends with 0: those belong to the next mark.
+            var unit = (at < 0 ? data : data[..at]).TrimEnd((byte)0);
+            if (unit.IsEmpty) continue;
+            int kind = unit[0] & 31;
+            if (kind is information or newPicture or filler) continue;
+            whole |= kind == wholePicture;
             hasParameters |= kind == parameters;
-            if (kind is wholePicture or picture) return (kind == wholePicture, hasParameters);
+            target.Write([0, 0, 0, 1]);
+            target.Write(unit);
         }
-        return (false, hasParameters);
+        return (whole, hasParameters);
     }
 
     private static void Free(ref IntPtr pointer)

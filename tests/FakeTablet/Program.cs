@@ -90,6 +90,9 @@ void Take(Computer computer, byte[] data)
     if (computer.Id != holder) { Say($"WRONG: a picture of {computer.Name}, which does not show"); return; }
     int start = data.AsSpan().IndexOf(new byte[] { 0, 0, 0, 1 });
     bool whole = (data[start + 4] & 31) == 7;
+    // The real one looks for 0 0 0 1 only, and loses a unit that has 0 0 1 before it.
+    for (int i = start + 4; i + 2 < data.Length; i++)
+        if (data[i] == 0 && data[i + 1] == 0 && data[i + 2] == 1 && data[i - 1] != 0) { Say($"WRONG: a short mark before unit {data[Math.Min(i + 3, data.Length - 1)] & 31} of {computer.Name}"); break; }
     if (computer.File == null)
     {
         if (!whole) Say($"WRONG: {computer.Name} begins without a whole picture");
