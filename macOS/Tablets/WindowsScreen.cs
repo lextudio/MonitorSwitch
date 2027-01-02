@@ -38,15 +38,16 @@ internal static unsafe class WindowsScreen
     private const uint Attached = 1, PositionField = 0x20, BitsField = 0x40000, SizeFields = 0x80000 | 0x100000, RateField = 0x400000;
     private const int Current = -1;
 
-    [DllImport("user32", CharSet = CharSet.Unicode)] private static extern int EnumDisplayDevicesW(string? device, int index, ref Device found, uint flags);
-    [DllImport("user32", CharSet = CharSet.Unicode)] private static extern int EnumDisplaySettingsExW(string device, int index, ref Mode mode, uint flags);
+    // By pointer: a reference would be converted on the way, which cuts each text to its first letter.
+    [DllImport("user32", CharSet = CharSet.Unicode)] private static extern int EnumDisplayDevicesW(string? device, int index, Device* found, uint flags);
+    [DllImport("user32", CharSet = CharSet.Unicode)] private static extern int EnumDisplaySettingsExW(string device, int index, Mode* mode, uint flags);
     [DllImport("user32", CharSet = CharSet.Unicode)] private static extern int ChangeDisplaySettingsExW(string? device, Mode* mode, IntPtr window, uint flags, IntPtr more);
 
     private static List<(string Name, string Id, bool Attached)> Devices()
     {
         var all = new List<(string, string, bool)>();
         var device = new Device { Size = sizeof(Device) };
-        for (int i = 0; EnumDisplayDevicesW(null, i, ref device, 0) != 0; i++)
+        for (int i = 0; EnumDisplayDevicesW(null, i, &device, 0) != 0; i++)
         {
             all.Add((new string(device.Name), new string(device.Id), (device.State & Attached) != 0));
             device = new Device { Size = sizeof(Device) };
@@ -64,13 +65,13 @@ internal static unsafe class WindowsScreen
             if (id.StartsWith("RdpIdd", StringComparison.OrdinalIgnoreCase)) { remote++; continue; }
             var monitors = new List<string>();
             var monitor = new Device { Size = sizeof(Device) };
-            for (int i = 0; EnumDisplayDevicesW(name, i, ref monitor, 0) != 0; i++)
+            for (int i = 0; EnumDisplayDevicesW(name, i, &monitor, 0) != 0; i++)
             {
                 monitors.Add($"{new string(monitor.Id).Split((char)92).ElementAtOrDefault(1)} state {monitor.State}");
                 monitor = new Device { Size = sizeof(Device) };
             }
             var mode = new Mode { Size = (ushort)sizeof(Mode) };
-            string place = EnumDisplaySettingsExW(name, Current, ref mode, 0) != 0 ? $", {mode.Width}x{mode.Height} at {mode.X},{mode.Y}" : "";
+            string place = EnumDisplaySettingsExW(name, Current, &mode, 0) != 0 ? $", {mode.Width}x{mode.Height} at {mode.X},{mode.Y}" : "";
             all.Add($"{name} | {id} | {(attached ? "on the desktop" : "off")}{place} | {Modes(name).Count} modes | monitors: {(monitors.Count == 0 ? "none" : string.Join(", ", monitors))}");
         }
         if (remote > 0) all.Add($"{remote} screens of the remote desktop");
@@ -84,7 +85,7 @@ internal static unsafe class WindowsScreen
     {
         var modes = new List<(int, int, int)>();
         var mode = new Mode { Size = (ushort)sizeof(Mode) };
-        for (int i = 0; EnumDisplaySettingsExW(name, i, ref mode, 0) != 0; i++) modes.Add((mode.Width, mode.Height, mode.Rate));
+        for (int i = 0; EnumDisplaySettingsExW(name, i, &mode, 0) != 0; i++) modes.Add((mode.Width, mode.Height, mode.Rate));
         return modes;
     }
 
@@ -128,7 +129,7 @@ internal static unsafe class WindowsScreen
         foreach (var device in Devices().Where(device => device.Attached && device.Name != except))
         {
             var mode = new Mode { Size = (ushort)sizeof(Mode) };
-            if (EnumDisplaySettingsExW(device.Name, Current, ref mode, 0) != 0) edge = Math.Max(edge, mode.X + mode.Width);
+            if (EnumDisplaySettingsExW(device.Name, Current, &mode, 0) != 0) edge = Math.Max(edge, mode.X + mode.Width);
         }
         return edge;
     }
@@ -139,7 +140,7 @@ internal static unsafe class WindowsScreen
     {
         if (Devices().FirstOrDefault(device => device.Id.Contains(HardwareId, StringComparison.OrdinalIgnoreCase)) is not { Name: { } name, Attached: true } || !HasOther(name)) return null;
         var mode = new Mode { Size = (ushort)sizeof(Mode) };
-        int[]? place = EnumDisplaySettingsExW(name, Current, ref mode, 0) != 0 ? [mode.X, mode.Y] : null;
+        int[]? place = EnumDisplaySettingsExW(name, Current, &mode, 0) != 0 ? [mode.X, mode.Y] : null;
         // No size means: not a part of the desktop.
         Change(name, new Mode { Size = (ushort)sizeof(Mode), Fields = PositionField | SizeFields });
         return place;

@@ -7,7 +7,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- The computers in a network tell each other this: raise it with every release. -->
-    <Version>1.5.3</Version>
+    <Version>1.5.4</Version>
     <ApplicationIcon>../MonitorSwitch.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
