@@ -152,7 +152,7 @@ public partial class MainWindow
         foreach (var peer in peers.Peers.Where(peer => peer.Online && peer.AppVersion != PeerUpdate.ThisVersion))
         {
             bool newer = peer.AppVersion > PeerUpdate.ThisVersion;
-            if (newer && !IsPaired(peer) || tried.TryGetValue(peer.Id, out var last) && DateTime.UtcNow - last < TimeSpan.FromMinutes(1)) continue;
+            if (newer && (!IsPaired(peer) || update.IsReceiving) || tried.TryGetValue(peer.Id, out var last) && DateTime.UtcNow - last < TimeSpan.FromMinutes(1)) continue;
             tried[peer.Id] = DateTime.UtcNow;
             try
             {

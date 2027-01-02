@@ -110,6 +110,9 @@ internal sealed class PeerUpdate : IDisposable
         _ = Task.Run(AcceptAsync);
     }
 
+    /// <summary>Whether an update is on its way to this computer. Another one is not taken meanwhile.</summary>
+    public bool IsReceiving => receiving.CurrentCount == 0;
+
     /// <summary>Asks a paired computer for its newer program.</summary>
     public Task FetchAsync(Peer peer) => ConnectAsync(peer, "want", stream => ReceiveAsync(stream, peer.Id));
 
@@ -323,7 +326,7 @@ internal sealed class PeerUpdate : IDisposable
             if (manifest.Files.Keys.Any(name => !IsSafe(name))) throw new InvalidDataException("更新包里的文件名不对，没有更新。");
 
             var own = await Task.Run(() => Hashes(Folder));
-            var needed = manifest.Files.Where(file => !own.TryGetValue(file.Key, out string? hash) || hash != file.Value).Select(file => file.Key).ToList();
+            var needed = manifest.Files.Where(file => IsProgramFile(file.Key) && (!own.TryGetValue(file.Key, out string? hash) || hash != file.Value)).Select(file => file.Key).ToList();
             string target = Path.Combine(Settings.Folder, "update");
             // What an attempt before has brought whole stays, so that a slow network gets there in the end.
             var kept = await Task.Run(() => KeepReceived(target, needed, manifest.Files));
@@ -447,7 +450,8 @@ internal sealed class PeerUpdate : IDisposable
         .Select(path => Path.GetRelativePath(folder, path).Replace('\\', '/')).Where(IsProgramFile).ToDictionary(name => name, name => Hash(Path.Combine(folder, name)));
 
     // Files without an ending and .exe files in the folder itself are starters for one system.
-    private static bool IsProgramFile(string name) => IsSafe(name) && !name.EndsWith(".pdb") && !name.EndsWith(".dev.json")
+    // Those for Linux come from old versions: an update deletes nothing, so they would go from computer to computer for ever.
+    private static bool IsProgramFile(string name) => IsSafe(name) && !name.StartsWith("runtimes/linux") && !name.EndsWith(".pdb") && !name.EndsWith(".dev.json")
         && (name.Contains('/') || (Path.HasExtension(name) && !name.EndsWith(".exe") && !IsStarter(name)));
     private static bool IsStarter(string name) => name is "MonitorSwitch.Mac";
     private static bool IsSafe(string name) => name.Length is > 0 and < 250 && name.IndexOfAny(['\\', ':', '\0']) < 0 && !name.StartsWith('/')
