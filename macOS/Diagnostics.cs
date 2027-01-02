@@ -100,6 +100,8 @@ internal static class Diagnostics
 
 public partial class MainWindow
 {
+    private Window? shownReport;
+
     private string OwnReport()
     {
         var state = new List<string>
@@ -134,6 +136,8 @@ public partial class MainWindow
             try { Clipboard.SetText(answer.Problem); return true; }
             catch (ExternalException) { return false; } // another program has the clipboard now
         });
-        dialog.ShowDialog();
+        shownReport = dialog;
+        try { dialog.ShowDialog(); }
+        finally { shownReport = null; }
     }
 }

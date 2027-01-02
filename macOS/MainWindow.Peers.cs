@@ -172,7 +172,12 @@ public partial class MainWindow
         installing = true;
         Status.Text = $"已收到新版 {version}，马上重启。";
         // Never in the middle of something the user is doing.
-        while (busy || OwnedWindows.Count > 0) await Task.Delay(500);
+        while (busy || OwnedWindows.Count > 0)
+        {
+            // The guide and a report are only read, and would hold the update up for as long as they are open.
+            if (!busy && !tabletBusy && !movingTablet && !returning && !askingForSize) (guide ?? shownReport)?.Close();
+            await Task.Delay(500);
+        }
         bool minimized = WindowState == WindowState.Minimized;
         StopPeers();
         // The new program takes the tablet over, and must not meet this one there.

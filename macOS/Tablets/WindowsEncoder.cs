@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -28,6 +29,9 @@ internal sealed unsafe class WindowsEncoder : IDisposable
     private int wanted;
     private long last = -1;
     private byte[] parameters = [];
+    // What SetUp does now, for the report.
+    private string step = "";
+    private static readonly Guid FriendlyName = new("314ffbae-5b41-4c95-9c19-4e7d586face3");
 
     /// <param name="encoded">Gets each packed picture, called by <see cref="Work"/>.</param>
     public WindowsEncoder(ID3D11Device device, int width, int height, Action<byte[]?> encoded)
@@ -46,6 +50,7 @@ internal sealed unsafe class WindowsEncoder : IDisposable
     // A computer can have several cards, and the encoder of another one refuses this device.
     private IMFTransform Choose()
     {
+        int count = 0;
         string problem = "";
         using var found = MediaFactory.MFTEnumEx(TransformCategoryGuids.VideoEncoder, (uint)(EnumFlag.EnumFlagHardware | EnumFlag.EnumFlagSortandfilter),
             new RegisterTypeInfo { GuidMajorType = MediaTypeGuids.Video, GuidSubtype = VideoFormatGuids.NV12 },
@@ -53,35 +58,47 @@ internal sealed unsafe class WindowsEncoder : IDisposable
         foreach (var activate in found)
         {
             IMFTransform? one = null;
+            string name = "?";
+            count++;
             try
             {
+                step = "its name";
+                try { name = activate.GetString(FriendlyName); } catch (SharpGenException) { }
+                step = "activate";
                 one = activate.ActivateObject<IMFTransform>();
                 SetUp(one);
+                Trace.WriteLine($"MonitorSwitch tablet: packed by {name}, {width}x{height}");
                 return one;
             }
-            catch (SharpGenException exception)
+            catch (Exception exception) when (exception is SharpGenException or COMException or ArgumentException)
             {
-                problem = $"（{exception.ResultCode.Code:X8}）";
+                int code = exception is SharpGenException sharp ? sharp.ResultCode.Code : exception.HResult;
+                problem = $"（{code:X8}）";
+                Trace.WriteLine($"MonitorSwitch tablet: {name} refuses at \"{step}\": {code:X8}");
                 Free(ref events);
                 Free(ref codec);
                 one?.Dispose();
                 activate.ShutdownObject();
             }
         }
-        throw new InvalidOperationException($"虚拟屏幕所在的显卡没有可用的 H.264 编码器{problem}。");
+        throw new InvalidOperationException(count == 0 ? "这台电脑没有硬件 H.264 编码器。" : $"{count} 个 H.264 编码器都不接受虚拟屏幕的画面{problem}。");
     }
 
     private void SetUp(IMFTransform one)
     {
+        step = "unlock";
         using (var attributes = one.Attributes) attributes.Set(TransformAttributeKeys.TransformAsyncUnlock, 1u).CheckError();
+        step = "the card";
         one.ProcessMessage(TMessageType.MessageSetD3DManager, (nuint)(nint)manager.NativePointer);
         using (var output = MediaType(VideoFormatGuids.H264))
         {
             const uint high = 100;
             output.Set(MediaTypeAttributeKeys.AvgBitrate, (uint)BitRate);
             output.Set(MediaTypeAttributeKeys.Mpeg2Profile, high);
+            step = "the type of the output";
             one.SetOutputType(0, output, 0);
         }
+        step = "the type of the input";
         using (var input = MediaType(VideoFormatGuids.NV12)) one.SetInputType(0, input, 0);
         Guid id = CodecApi;
         if (Marshal.QueryInterface(one.NativePointer, in id, out codec) == 0)
@@ -94,8 +111,10 @@ internal sealed unsafe class WindowsEncoder : IDisposable
             // A full picture costs much, so there is one only when the tablet asks for it.
             Tell(GroupSize, 19, 60 * 60 * 10);
         }
+        step = "the events";
         Guid generator = typeof(IMFMediaEventGenerator).GUID;
         Marshal.ThrowExceptionForHR(Marshal.QueryInterface(one.NativePointer, in generator, out events));
+        step = "the start";
         one.ProcessMessage(TMessageType.MessageNotifyBeginStreaming, 0);
         one.ProcessMessage(TMessageType.MessageNotifyStartOfStream, 0);
     }

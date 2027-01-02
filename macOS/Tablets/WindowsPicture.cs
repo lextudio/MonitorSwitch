@@ -127,6 +127,7 @@ internal sealed class WindowsPicture : ITabletPicture
                 duplication = Keep(output.DuplicateOutput(device));
                 var mode = duplication.Description.ModeDescription;
                 uint width = mode.Width, height = mode.Height;
+                Trace.WriteLine($"MonitorSwitch tablet: {screen} is drawn by {adapter.Description1.Description.TrimEnd((char)0)}, {width}x{height}");
 
                 picture = Keep(device.CreateTexture2D(new Texture2DDescription(Format.B8G8R8A8_UNorm, width, height, 1, 1, BindFlags.RenderTarget | BindFlags.ShaderResource)));
                 var makes = Keep(device.QueryInterface<ID3D11VideoDevice>());
