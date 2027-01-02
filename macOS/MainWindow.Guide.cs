@@ -97,7 +97,9 @@ public partial class MainWindow
 
         // A paired computer says what it lacks only after it has found a tablet.
         bool isKnown = own || found.Count > 0;
-        steps.Add(windows
+        if (needed == Permission.DriverForWindows10)
+            steps.Add(new("安装 24.12.24 版的虚拟显示器驱动", $"{there}{name} 是 Windows 10。更新的版本在它上面能装上，但不会给出屏幕。\n① 在打开的网页里下载 Signed-Driver-v24.12.24-x64.zip。\n② 装过别的版本的话，先在“设备管理器 › 显示适配器”里卸载 Virtual Display Driver，并勾选删除驱动程序。\n③ 解压，把 MttVDD.inf 所在文件夹里的文件和 vdd_settings.xml 都放进 C:\\VirtualDisplayDriver。\n④ 在“设备管理器 › 操作 › 添加过时硬件”里，依次选手动安装、显示适配器、从磁盘安装，再选这个文件夹里的 MttVDD.inf。\n装好后，这里会自己打勾；没有的话，重启一次 {name}。", false, "打开下载页", () => Ask(needed)));
+        else steps.Add(windows
             ? new("安装虚拟显示器驱动", lacksDriver ? $"{there}Windows 自己不能多出一块屏幕，要靠 Virtual Display Driver 这个免费的驱动。\n① 在打开的网页里，从 Assets 下载 VirtualDriverControl-…-x64.exe，然后运行它。\n② 点 Download & install。Windows 会问一次是否允许，选“是”。\n装好后，这里会自己打勾。" : isKnown ? "已经装好。" : "找到 iPad 后再检查。", isKnown && !lacksDriver, "打开下载页", () => Ask(Permission.Driver))
             : new("允许录屏", lacksNeeded ? there + "MonitorSwitch 要把这块扩展屏幕的画面送到 iPad。允许后要重新打开 MonitorSwitch。" : isKnown ? "已经允许。" : "找到 iPad 后再检查。", isKnown && !lacksNeeded, "申请权限", () => Ask(Permission.Screen)));
         if (isRemote)

@@ -196,7 +196,10 @@ internal static class WindowsSession
     public static bool HidesScreen() => OperatingSystem.IsWindows() && Own != WTSGetActiveConsoleSessionId() && FindDriver() != null;
 
     // The list of the screens does not tell it there, but that of the devices does.
-    private static uint? FindDriver()
+    private static uint? FindDriver() => FindDriverId() is { } id && CM_Locate_DevNodeW(out uint node, id, 0) == 0 ? node : null;
+
+    /// <summary>The device of the driver, such as ROOT\DISPLAY\0000; null when it is not installed.</summary>
+    public static string? FindDriverId()
     {
         if (!OperatingSystem.IsWindows()) return null;
         const string root = @"ROOT\DISPLAY";
@@ -207,7 +210,7 @@ internal static class WindowsSession
             {
                 using var device = all!.OpenSubKey(name);
                 if (device?.GetValue("HardwareID") is string[] ids && ids.Any(id => id.EndsWith(@"\" + WindowsScreen.HardwareId, StringComparison.OrdinalIgnoreCase))
-                    && CM_Locate_DevNodeW(out uint node, $@"{root}\{name}", 0) == 0) return node;
+                    && CM_Locate_DevNodeW(out _, $@"{root}\{name}", 0) == 0) return $@"{root}\{name}";
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
@@ -231,6 +234,10 @@ internal static class WindowsSession
 internal static class WindowsDriver
 {
     public const string Page = "https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/latest";
+    /// <summary>The newest version that gives a screen on Windows 10. Later ones install there without an error, but Windows refuses
+    /// their version number, see issue 486 of that project.</summary>
+    public const string PageForWindows10 = "https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/tag/24.12.24";
+    public static bool IsWindows10 => OperatingSystem.IsWindows() && !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000);
     public const string SizeArgument = "--screen-size";
 
     /// <summary>Starts this program once more as administrator, to tell the driver the size of the tablet. Windows asks the user first.</summary>
@@ -264,7 +271,9 @@ internal static class WindowsDriver
             AddSize(settings, width, height);
             Directory.CreateDirectory(folder);
             settings.Save(file);
-            using var restart = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "pnputil.exe"), ["/restart-device", "/deviceid", @"Root\" + WindowsScreen.HardwareId]) { CreateNoWindow = true })!;
+            // By the device itself: Windows 10 does not know /deviceid.
+            if (WindowsSession.FindDriverId() is not { } device) return 1;
+            using var restart = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "pnputil.exe"), ["/restart-device", device]) { CreateNoWindow = true })!;
             restart.WaitForExit();
             return restart.ExitCode;
         }

@@ -14,22 +14,26 @@ internal static class Permission
     public const string Network = "network";
     /// <summary>On Windows: the driver that makes the screen for a tablet.</summary>
     public const string Driver = "driver";
+    /// <summary>On Windows 10: the same, but only an older version of it works there. Another one may be installed.</summary>
+    public const string DriverForWindows10 = "driver10";
     /// <summary>On Windows: the driver does not offer the size of the tablet yet, so the picture does not fill it.</summary>
     public const string Size = "size";
 
     /// <summary>On Windows: the user works there through a remote desktop, where the screen of the driver is out of reach.</summary>
     public const string Remote = "remote";
 
-    public static bool IsKnown(string permission) => permission is Screen or Network or Driver or Size or Remote;
+    public static bool IsKnown(string permission) => permission is Network or Size || IsForScreen(permission);
     /// <summary>Without it the computer cannot show anything on a tablet.</summary>
-    public static bool IsForScreen(string permission) => permission is Screen or Driver or Remote;
+    public static bool IsForScreen(string permission) => permission is Screen or Remote || IsDriver(permission);
+    public static bool IsDriver(string? permission) => permission is Driver or DriverForWindows10;
     /// <summary>What is wrong, in a few words.</summary>
     public static string ProblemOf(string permission) => permission == Remote ? "正在被远程桌面使用" : "缺" + NameOf(permission);
-    public static string NameOf(string permission) => permission switch { Screen => "录屏权限", Driver => "虚拟显示器驱动", Size => "这块平板的屏幕尺寸", Remote => "把画面还给本机", _ => "本地网络权限" };
+    public static string NameOf(string permission) => permission switch { Screen => "录屏权限", Driver => "虚拟显示器驱动", DriverForWindows10 => "能在 Windows 10 上用的虚拟显示器驱动", Size => "这块平板的屏幕尺寸", Remote => "把画面还给本机", _ => "本地网络权限" };
     public static string HintOf(string permission) => permission switch
     {
         Screen => "没有它，画面送不到平板。",
         Driver => "没有它，Windows 没有可以送到平板的屏幕。",
+        DriverForWindows10 => "新版驱动在 Windows 10 上能装上，但不会给出屏幕，要用 24.12.24 版。",
         Remote => "在远程桌面里，Windows 不让程序用虚拟屏幕。",
         Size => "没有它，画面不能铺满平板，也不够清楚。",
         _ => "没有它，找不到平板和其他电脑。",
@@ -83,7 +87,8 @@ public partial class MainWindow
     {
         if (Permission.Test?.FirstOrDefault(Permission.IsForScreen) is { } test) return test;
         if (ScreenAllowed()) return null;
-        return !OperatingSystem.IsWindows() ? Permission.Screen : WindowsSession.HidesScreen() ? Permission.Remote : Permission.Driver;
+        return !OperatingSystem.IsWindows() ? Permission.Screen : WindowsSession.HidesScreen() ? Permission.Remote
+            : WindowsDriver.IsWindows10 ? Permission.DriverForWindows10 : Permission.Driver;
     }
 
     private void WatchPermissions()
@@ -112,6 +117,11 @@ public partial class MainWindow
 
     private string AskWindows(string permission)
     {
+        if (permission == Permission.DriverForWindows10)
+        {
+            Process.Start(new ProcessStartInfo(WindowsDriver.PageForWindows10) { UseShellExecute = true })?.Dispose();
+            return $"{MachineName} 的浏览器已打开 24.12.24 版的下载页。点 {MachineName} 连到 iPad 的虚线，向导里有安装步骤。";
+        }
         if (permission == Permission.Driver)
         {
             Process.Start(new ProcessStartInfo(WindowsDriver.Page) { UseShellExecute = true })?.Dispose();
@@ -194,7 +204,7 @@ public partial class MainWindow
     {
         var button = new Button
         {
-            Content = new TextBlock { Text = $"⚠  {Permission.ProblemOf(permission)}，点这里{(permission == Permission.Remote ? "还给本机" : permission == Permission.Driver ? "安装" : permission == Permission.Size ? "设置" : "申请")}", FontSize = 11, TextWrapping = TextWrapping.Wrap },
+            Content = new TextBlock { Text = $"⚠  {Permission.ProblemOf(permission)}，点这里{(permission == Permission.Remote ? "还给本机" : Permission.IsDriver(permission) ? "安装" : permission == Permission.Size ? "设置" : "申请")}", FontSize = 11, TextWrapping = TextWrapping.Wrap },
             Background = Brush("#FBEBD3"), Foreground = Brush("#9A5B13"), HorizontalContentAlignment = HorizontalAlignment.Left,
             Padding = new Thickness(10, 7, 8, 7), Margin = new Thickness(0, 0, 0, 8), ToolTip = hint,
         };
